@@ -154,8 +154,9 @@
     <p id="intro-message">Grazie per aver completato la registrazione all'<strong>Open Day</strong> di IUAD. Ti abbiamo inviato una mail di conferma.<br>Non vediamo l'ora di incontrarti!</p>
 
     <p><strong>Corso:</strong> Design e Architettura degli Interni</p>
+    <p><strong>Tipo richiesta:</strong> <span id="selected-tipo">Open Day</span></p>
     <p><strong>Sede:</strong> <span id="selected-sede">-</span></p>
-    <p id="date-row"><strong>Data Open Day:</strong> <span id="selected-data">-</span></p>
+    <p id="date-row"><strong id="date-label">Data Open Day:</strong> <span id="selected-data">-</span></p>
 
     <a class="back-btn" href="index.html">Torna alla pagina</a>
 
@@ -167,14 +168,20 @@
     const params = new URLSearchParams(window.location.search);
     const sede = params.get('sede') || 'Milano';
     const data = params.get('data') || '';
-    const tipo = params.get('tipo') || 'Open Day';
-    const isOrientamento = tipo.toLowerCase() === 'orientamento';
+    const tipoRaw = (params.get('tipo') || 'openday').toLowerCase();
+    const isOrientamento =
+      tipoRaw === 'orientamento' ||
+      tipoRaw === 'orientation' ||
+      tipoRaw.includes('orientamento');
+    const tipoSlug = isOrientamento ? 'orientamento' : 'openday';
+    const tipoLabel = isOrientamento ? 'Orientamento' : 'Open Day';
 
     const pageTitle = document.getElementById('page-title');
     const introMessage = document.getElementById('intro-message');
-    const dateRow = document.getElementById('date-row');
+    const dateLabel = document.getElementById('date-label');
     const sedeNode = document.getElementById('selected-sede');
     const dataNode = document.getElementById('selected-data');
+    const tipoNode = document.getElementById('selected-tipo');
 
     if (pageTitle) {
       pageTitle.textContent = isOrientamento ? 'Prenotazione confermata!' : 'Iscrizione confermata!';
@@ -186,13 +193,10 @@
         : 'Grazie per aver completato la registrazione all\'<strong>Open Day</strong> di IUAD. Ti abbiamo inviato una mail di conferma.<br>Non vediamo l\'ora di incontrarti!';
     }
 
+    if (tipoNode) tipoNode.textContent = tipoLabel;
     if (sedeNode) sedeNode.textContent = sede;
-
-    if (isOrientamento) {
-      if (dateRow) dateRow.style.display = 'none';
-    } else if (dataNode) {
-      dataNode.textContent = data || '-';
-    }
+    if (dateLabel) dateLabel.textContent = isOrientamento ? 'Data:' : 'Data Open Day:';
+    if (dataNode) dataNode.textContent = data || (isOrientamento ? 'Da definire' : '-');
 
     document.title = isOrientamento
       ? 'Prenotazione confermata – Orientamento Design e Architettura degli Interni | IUAD'
@@ -201,12 +205,9 @@
     const trackingPayload = {
       content_name: 'Landing - Design e Architettura degli Interni',
       sede: sede,
-      tipo_richiesta: tipo,
+      tipo_richiesta: tipoSlug,
+      open_day_date: data || (isOrientamento ? 'Da definire' : undefined),
     };
-
-    if (!isOrientamento && data) {
-      trackingPayload.open_day_date = data;
-    }
 
     if (typeof window.fbq === 'function') {
       window.fbq('track', 'Lead', trackingPayload);
@@ -224,7 +225,7 @@
 
     if (Array.isArray(window.dataLayer)) {
       window.dataLayer.push({
-        event: isOrientamento ? 'thankyou_orientamento' : 'thankyou_open_day',
+        event: isOrientamento ? 'thankyou_orientation' : 'thankyou_openday',
         ...trackingPayload,
       });
     }
