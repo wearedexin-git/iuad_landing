@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="it">
 <head>
-  <!-- iubenda dismesso
+  <!-- Iubenda (disattivato)
   <script type="text/javascript">
     var _iub = _iub || [];
     _iub.csConfiguration = {"siteId":3719206,"cookiePolicyId":68761295,"lang":"it"};
@@ -17,15 +17,14 @@
   'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
   })(window,document,'script','dataLayer','GTM-WC7LGZ4B');</script>
   <!-- End Google Tag Manager -->
-  <!--
-  Google Tag Manager (legacy GTM-TG4VGWW)
+  <!-- Google Tag Manager (disattivato: GTM-TG4VGWW)
   <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
     j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
     })(window,document,'script','dataLayer','GTM-TG4VGWW');</script>
-
-  Google tag (gtag.js) AW-1001604186
+  -->
+  <!-- Google tag gtag.js (disattivato: AW-1001604186)
   <script async src="https://www.googletagmanager.com/gtag/js?id=AW-1001604186"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -34,7 +33,7 @@
     gtag('config', 'AW-1001604186');
   </script>
   -->
-  <!-- Facebook Pixel Code -->
+    <!-- Facebook Pixel Code -->
     <script>
       !function(f,b,e,v,n,t,s)
       {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -47,42 +46,29 @@
       
       fbq('init', '200101197259749');
       fbq('track', 'PageView');
-      fbq('track', 'Lead', {
-        content_name: 'Landing - Diventa Content Creator con IUAD e la The Jackal Academy',
-      });
     </script>
     <!-- End Facebook Pixel Code -->
-    <!--
-    Event snippet for Invio modulo da sito web conversion page (AW-1001604186)
-    <script>
-      gtag('event', 'conversion', {
-        'send_to': 'AW-1001604186/uFRTCIf4hoMcENqIzd0D',
-        'value': 1.0,
-        'currency': 'EUR'
-      });
-    </script>
-    -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Candidatura inviata – Content Creator con IUAD e la The Jackal Academy</title>
+    <title>Open Day – Content Creation, Storytelling e Produzione | IUAD</title>
   <style>
     @font-face {
       font-family: 'Tiempos Headline';
-      src: url('/assets/fonts/TiemposHeadline-Bold.woff2') format('woff2');
+      src: url('/src/assets/fonts/TiemposHeadline-Bold.woff2') format('woff2');
       font-weight: 700;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Sarabun';
-      src: url('/assets/fonts/Sarabun-Light.woff2') format('woff2');
+      src: url('/src/assets/fonts/Sarabun-Light.woff2') format('woff2');
       font-weight: 300;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Sarabun';
-      src: url('/assets/fonts/Sarabun-Regular.woff2') format('woff2');
+      src: url('/src/assets/fonts/Sarabun-Regular.woff2') format('woff2');
       font-weight: 400;
       font-style: normal;
       font-display: swap;
@@ -91,7 +77,7 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      background: #f6e1dd;
+      background: #e7b3a8;
       font-family: 'Sarabun', sans-serif;
       min-height: 100dvh;
       display: flex;
@@ -158,39 +144,95 @@
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WC7LGZ4B"
   height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- End Google Tag Manager (noscript) -->
-  <noscript><img height="1" width="1" style="display:none"
-    src="https://www.facebook.com/tr?id=200101197259749&ev=PageView&noscript=1"
-  /></noscript>
 
   <div class="card">
 
     <img
       class="logo"
-      src="https://www.accademiamoda.it/wp-content/uploads/2025/10/cropped-logo_iuad_black.png"
+      src="assets/logo_iuad_black.png"
       alt="IUAD Accademia di Moda e Design"
     />
 
-    <h1>Candidatura confermata!</h1>
+    <h1>Richiesta Inviata</h1>
 
-    <p>Grazie per aver completato la candidatura per il <strong>Master di I Livello in Content Creation, Storytelling e Produzione Digitale </strong> di IUAD. Ti abbiamo inviato una mail di conferma.<br>Non vediamo l'ora di incontrarti!</p>
-
-    <p><strong>Corso:</strong> Master di I Livello in Content Creation, Storytelling e Produzione Digitale</p>
-    <p><strong>Sede:</strong> <span id="selected-sede">Milano</span></p>
-
-    <script>
-      (function () {
-        var params = new URLSearchParams(window.location.search);
-        var sede = params.get("sede");
-        if (!sede) return;
-        var el = document.getElementById("selected-sede");
-        if (!el) return;
-        el.textContent = sede;
-      })();
-    </script>
+    <p>Abbiamo ricevuto la tua richiesta, verrai ricontattato al più presto per avere maggiori informazioni! </p>
+    <p><strong>Tipo richiesta:</strong> <span id="request-type">Open Day</span></p>
+    <p><strong>Corso:</strong> Content Creation, Storytelling e Produzione</p>
+    <p><strong>Sede:</strong> <span id="selected-sede">-</span></p>
+    <p id="selected-data-row" hidden><strong id="selected-data-label">Data Open Day:</strong> <span id="selected-data">-</span></p>
 
     <a class="back-btn" href="index.html">Torna alla pagina</a>
 
   </div>
 
 </body>
+<script>
+  (function () {
+    const COURSE_LABEL = 'Content Creation, Storytelling e Produzione';
+    const params = new URLSearchParams(window.location.search);
+    const sede = params.get('sede') || 'Milano';
+    const data = params.get('data') || '-';
+    const tipoParam = (params.get('tipo') || '').toLowerCase();
+
+    function applyMode(isOrientamento) {
+      const requestType = isOrientamento ? 'Orientamento' : 'Open Day';
+      const pageTitle = isOrientamento
+        ? 'Orientamento – ' + COURSE_LABEL + ' | IUAD'
+        : 'Open Day – ' + COURSE_LABEL + ' | IUAD';
+      const dataLabel = isOrientamento ? 'Data Orientamento:' : 'Data Open Day:';
+      const thankYouEvent = isOrientamento ? 'thankyou_orientation' : 'thankyou_openday';
+
+      document.title = pageTitle;
+
+      const typeNode = document.getElementById('request-type');
+      if (typeNode) typeNode.textContent = requestType;
+
+      const dataLabelNode = document.getElementById('selected-data-label');
+      if (dataLabelNode) dataLabelNode.textContent = dataLabel;
+
+      const dataRow = document.getElementById('selected-data-row');
+      const dataNode = document.getElementById('selected-data');
+      if (dataNode) dataNode.textContent = data;
+      if (dataRow) {
+        const hasRealDate = data && data !== '-' && data.toLowerCase() !== 'da definire';
+        dataRow.hidden = !hasRealDate && isOrientamento;
+        if (!isOrientamento) dataRow.hidden = false;
+      }
+
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', 'Lead', {
+          content_name: 'Landing - ' + COURSE_LABEL,
+          sede: sede,
+          request_type: requestType
+        });
+      }
+
+      if (Array.isArray(window.dataLayer)) {
+        window.dataLayer.push({
+          event: thankYouEvent,
+          sede: sede,
+          request_type: requestType
+        });
+      }
+    }
+
+    const sedeNode = document.getElementById('selected-sede');
+    if (sedeNode) sedeNode.textContent = sede;
+
+    if (tipoParam === 'orientamento' || tipoParam === 'openday') {
+      applyMode(tipoParam === 'orientamento');
+      return;
+    }
+
+    // Fallback: legge is_orientamento dal config condiviso
+    fetch('config/openday-config.json', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (config) {
+        applyMode(Boolean(config && config.is_orientamento === true));
+      })
+      .catch(function () {
+        applyMode(false);
+      });
+  })();
+</script>
 </html>

@@ -1,7 +1,7 @@
-import { useRef, useState, useEffect } from "react";
+﻿import { useRef, useState, useEffect } from "react";
 import svgPaths from "../../imports/svg-ffe0txzxzn";
 import { CTAButton } from "./CTAButton";
-import { InteriorIcon } from "./InteriorIcon";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 // ─── Utils ────────────────────────────────────────────────────────────────────
 
@@ -35,22 +35,22 @@ interface Testimonial {
 
 const testimonials: Testimonial[] = [
   {
-    name: "Sofia",
-    role: "Ex studentessa",
+    name: "Marco",
+    role: "Studente Content Creation, Storytelling e Produzione",
     quote:
-      "Al primo colloquio mi hanno chiesto come avrei gestito un open space di 80mq con budget limitato. Ho spiegato le scelte su zonizzazione, illuminazione e materiali basandomi su un progetto simile fatto al secondo anno. Saper parlare di normative, ergonomia e software di progettazione mi ha fatto ottenere il lavoro.",
-  },
-  {
-    name: "Matteo",
-    role: "Studente",
-    quote:
-      "All'inizio copiavo progetti che trovavo online. Qui ho capito che ogni spazio ha una sua storia e un suo scopo. I docenti ti spingono a ragionare: perché questa disposizione? Perché questi materiali? Ho rifatto lo stesso appartamento quattro volte, ma ora ho un progetto che sento davvero mio e che è il punto forte del mio portfolio.",
+      "Fin dai primi progetti abbiamo lavorato su casi reali: identità visive, impaginazione, contenuti digitali e presentazioni pensate come nel lavoro vero. La cosa che mi è servita di più è stata imparare a ragionare sui progetti, non solo a usare i programmi.",
   },
   {
     name: "Elena",
-    role: "Ex studentessa",
+    role: "Junior Graphic Designer",
     quote:
-      "La formazione completa è stata fondamentale. So usare AutoCAD, SketchUp e software di rendering come un professionista. Quando entro in uno studio o da un cliente, presento subito render fotorealistici. Questo mi ha permesso di lavorare come freelance: gestisco progetti dall'inizio alla fine, dal rilievo alla presentazione finale.",
+      "La parte più utile per me è stata costruire un portfolio progetto dopo progetto. Non fai esercizi fini a se stessi: ti confronti con brief, revisioni e scelte da motivare. Questo mi ha aiutata a capire meglio in cosa sono più forte e a sentirmi più pronta per lavorare in studio o in agenzia.",
+  },
+  {
+    name: "Luca",
+    role: "Studente",
+    quote:
+      "Quello che ho apprezzato di più è che il corso ti obbliga a metterti in gioco davvero. Lavori in modo trasversale tra grafica, contenuti, interfacce e presentazione delle idee, quindi impari a essere più versatile. Alla fine non esci solo con nozioni, ma con un metodo e con lavori concreti da mostrare.",
   },
 ];
 
@@ -65,7 +65,7 @@ function QuoteIcon() {
         preserveAspectRatio="xMidYMid meet"
         viewBox="0 0 69.28 48"
       >
-        <path d={svgPaths.p1bfd52c0} fill="#719E85" />
+        <path d={svgPaths.p1bfd52c0} fill="#ca352d" />
       </svg>
     </div>
   );
@@ -73,15 +73,12 @@ function QuoteIcon() {
 
 function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
   return (
-    <div className="bg-white flex flex-col gap-4 p-8 md:p-10 rounded-3xl border-2 border-[#719E85] w-full h-full">
+    <div className="bg-white flex flex-col gap-4 p-8 md:p-10 rounded-3xl border-2 border-[#ca352d] w-full h-full">
       <QuoteIcon />
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <InteriorIcon variant="tiny" className="w-[21px] h-[42px] shrink-0" />
-          <span className="font-sarabun font-bold text-[#201f1f] text-lg md:text-[22px] leading-[1.4]">
-            {testimonial.name}, {testimonial.role}
-          </span>
-        </div>
+        <span className="font-sarabun font-bold text-[#201f1f] text-lg md:text-[22px] leading-[1.4]">
+          {testimonial.name}, {testimonial.role}
+        </span>
         <p className="font-sarabun font-light italic text-[#201f1f] text-[14px] md:text-[17px] leading-[1.8]">
           {testimonial.quote}
         </p>
@@ -107,6 +104,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
   const rafRef          = useRef(0);
   const [p, setP]       = useState(0);
   const [titleVisible, setTitleVisible] = useState(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   // Aggiorna isDesktop al resize
   useEffect(() => {
@@ -140,6 +138,12 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
       document.documentElement.style.overflow = "";
       document.body.style.overflow             = "";
       lockedRef.current = false;
+      return;
+    }
+
+    // Se l'utente preferisce animazioni ridotte, mostra direttamente lo stato finale
+    if (prefersReducedMotion) {
+      setP(1);
       return;
     }
 
@@ -274,7 +278,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
       window.removeEventListener("touchmove",  onTouchMove);
       unlock();
     };
-  }, [isDesktop]);
+  }, [isDesktop, prefersReducedMotion]);
 
   // ─── Render mobile/tablet (< 1024px) ─────────────────────────────────────────
 
@@ -283,7 +287,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
       <section
         id="testimonial"
         ref={mobileSectionRef as React.RefObject<HTMLElement>}
-        className="relative bg-[#D2E8DB] py-16 overflow-hidden"
+        className="relative bg-[#e7b3a8] py-16 overflow-hidden"
       >
         {/* Titolo animato */}
         <div className="px-5 mb-8 overflow-hidden">
@@ -341,7 +345,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
     <div
       id="testimonial"
       ref={sectionRef}
-      className="relative bg-[#D2E8DB] overflow-hidden"
+      className="relative bg-[#e7b3a8] overflow-hidden"
       style={{ height: "100vh" }}
     >
       {/* Titolo animato */}

@@ -1,4 +1,4 @@
-interface CTAButtonProps {
+﻿interface CTAButtonProps {
   text?: string;
   onClick?: () => void;
   className?: string;

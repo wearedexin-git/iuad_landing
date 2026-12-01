@@ -130,7 +130,6 @@
 
   body {
     @apply bg-background text-foreground;
-    overflow-x: hidden;
   }
 
   /**
@@ -166,15 +165,6 @@
     line-height: 1.5;
   }
 
-  p {
-    font-size: 2rem; /* 32px */
-  }
-  @media screen and (max-width: 768px) {
-    p {
-      font-size: 18px;
-    }
-  }
-
   label {
     font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
@@ -191,20 +181,5 @@
     font-size: var(--text-base);
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
-  }
-
-  b,
-  strong {
-    font-weight: 700;
-  }
-}
-
-@layer utilities {
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
   }
 }

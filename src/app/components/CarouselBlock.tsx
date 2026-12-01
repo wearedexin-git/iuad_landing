@@ -1,28 +1,17 @@
-import { useRef, useState, useEffect } from "react";
-import imgCarousel1 from "../../assets/carousel_image_1.jpg";
-import imgCarousel2 from "../../assets/carousel_image_2.jpg";
-import imgCarousel3 from "../../assets/carousel_image_3.jpg";
-import imgCarousel4 from "../../assets/carousel_image_4.jpg";
-import imgCarousel5 from "../../assets/carousel_image_5.jpg";
-import imgCarousel6 from "../../assets/carousel_image_6.jpg";
-import imgCarousel7 from "../../assets/carousel_image_7.jpg";
-import imgCarousel8 from "../../assets/carousel_image_8.jpg";
-import imgCarousel9 from "../../assets/carousel_image_9.jpg";
-import imgCarousel10 from "../../assets/carousel_image_10.jpg";
+﻿import { useRef, useState, useEffect } from "react";
+import imgRectangle11 from "../../assets/carousel_image_1.jpg";
+import imgRectangle1 from "../../assets/carousel_image_2.jpg";
+import imgRectangle2 from "../../assets/carousel_image_3.jpg";
+import imgRectangle4 from "../../assets/carousel_image_4.jpg";
 import svgPaths from "../../imports/svg-ffe0txzxzn";
 import { CTAButton } from "./CTAButton";
+import { LazyImage } from "./LazyImage";
 
 const images = [
-  imgCarousel1,
-  imgCarousel2,
-  imgCarousel3,
-  imgCarousel4,
-  imgCarousel5,
-  imgCarousel6,
-  imgCarousel7,
-  imgCarousel8,
-  imgCarousel9,
-  imgCarousel10,
+  imgRectangle11,
+  imgRectangle1,
+  imgRectangle2,
+  imgRectangle4,
 ];
 
 function ArrowIcon({ direction }: { direction: "left" | "right" }) {
@@ -30,7 +19,7 @@ function ArrowIcon({ direction }: { direction: "left" | "right" }) {
   return (
     <div className={`w-[43px] h-[47px] ${flip}`}>
       <svg className="block size-full" fill="none" preserveAspectRatio="xMidYMid meet" viewBox="0 0 43.1932 47.4584">
-        <path d={svgPaths.p2d930ef0} fill="#719E85" />
+        <path d={svgPaths.p2d930ef0} fill="#ca352d" />
       </svg>
     </div>
   );
@@ -64,10 +53,10 @@ export function CarouselBlock({ onBookClick }: { onBookClick: () => void }) {
   };
 
   return (
-    <section className="relative bg-[#D2E8DB] py-16 md:py-24 overflow-hidden">
+    <section className="relative bg-[#e7b3a8] py-16 md:py-24 overflow-hidden">
       <div className="px-5 md:px-10 lg:px-[calc(8.33%+35px)]">
         <div className="flex items-center justify-between mb-8 md:mb-12">
-          <h2 className="font-tiempos text-[32px] md:text-[48px] lg:text-[58px] text-[#719E85] leading-[1.1]">
+          <h2 className="font-tiempos text-[32px] md:text-[48px] lg:text-[58px] text-[#ca352d] leading-[1.1]">
             Le esperienze degli studenti
           </h2>
           <div className="hidden md:flex gap-4 items-center">
@@ -102,12 +91,12 @@ export function CarouselBlock({ onBookClick }: { onBookClick: () => void }) {
             key={i}
             className="shrink-0 w-[280px] md:w-[366px] h-[400px] md:h-[525px] rounded-lg overflow-hidden relative snap-start"
           >
-            <img
+            <LazyImage
               alt={`Esperienza studente ${i + 1}`}
               className="absolute inset-0 w-full h-full object-cover rounded-lg"
               src={img}
             />
-            <div className="absolute inset-0 border border-[#719E85] rounded-lg" />
+            <div className="absolute inset-0 border border-[#ca352d] rounded-lg" />
           </div>
         ))}
       </div>
