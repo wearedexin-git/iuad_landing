@@ -77,8 +77,9 @@ $landingConfigPath = file_exists($landingConfigPathProd)
     ? $landingConfigPathProd
     : $landingConfigPathDev;
 $landingConfig = loadJsonConfig($landingConfigPath);
-$isOrientamento = !empty($landingConfig['is_orientamento']);
+$isOrientamentoGlobal = !empty($landingConfig['is_orientamento']);
 $campuses = $landingConfig['campuses'] ?? [];
+$DATE_TO_DEFINE = 'Da definire';
 
 function getApiOriginFromConfig(array $landingConfig, bool $isOrientamento): array
 {
@@ -116,10 +117,7 @@ foreach ($campuses as $campus) {
 }
 
 // ── Validazione campi obbligatori ──────────────────────────────────────────
-$required = ['first_name', 'last_name', 'email', 'phone_number', 'how_you_knows', 'location'];
-if (!$isOrientamento) {
-    $required[] = 'open_day_date';
-}
+$required = ['first_name', 'last_name', 'email', 'phone_number', 'how_you_knows', 'location', 'open_day_date'];
 foreach ($required as $field) {
     if (empty($input[$field])) {
         ob_end_clean();
@@ -130,7 +128,7 @@ foreach ($required as $field) {
 }
 
 $selectedLocation = trim((string) $input['location']);
-$selectedOpenDayDate = $isOrientamento ? '' : trim((string) ($input['open_day_date'] ?? ''));
+$selectedOpenDayDate = trim((string) ($input['open_day_date'] ?? ''));
 
 if (!isset($campusesByApiValue[$selectedLocation])) {
     ob_end_clean();
@@ -139,27 +137,47 @@ if (!isset($campusesByApiValue[$selectedLocation])) {
     exit();
 }
 
-if (!$isOrientamento && !in_array($selectedOpenDayDate, $sessionsByCampusApiValue[$selectedLocation], true)) {
+$selectedCampusConfig = $campusesByApiValue[$selectedLocation];
+$isOrientamento = $isOrientamentoGlobal || !empty($selectedCampusConfig['is_orientamento']);
+$campusSessions = $sessionsByCampusApiValue[$selectedLocation] ?? [];
+
+if ($isOrientamento) {
+    if ($selectedOpenDayDate !== $DATE_TO_DEFINE) {
+        ob_end_clean();
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Per Orientamento la data deve essere "Da definire".']);
+        exit();
+    }
+} elseif (count($campusSessions) > 0) {
+    if (!in_array($selectedOpenDayDate, $campusSessions, true)) {
+        ob_end_clean();
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Data Open Day non valida per la sede selezionata.']);
+        exit();
+    }
+} elseif ($selectedOpenDayDate !== $DATE_TO_DEFINE) {
     ob_end_clean();
     http_response_code(422);
-    echo json_encode(['success' => false, 'message' => 'Data Open Day non valida per la sede selezionata.']);
+    echo json_encode(['success' => false, 'message' => 'Data non valida per la sede selezionata.']);
     exit();
 }
 
-$selectedCampusConfig = $campusesByApiValue[$selectedLocation];
 $selectedCampusLabel = (string) ($selectedCampusConfig['label'] ?? $selectedLocation);
 $selectedCampusAddress = (string) ($selectedCampusConfig['address'] ?? '');
-$selectedSessionLabel = $selectedOpenDayDate !== ''
+$selectedSessionLabel = (!$isOrientamento && $selectedOpenDayDate !== '' && $selectedOpenDayDate !== $DATE_TO_DEFINE)
     ? (string) ($sessionLabelsByCampusApiValue[$selectedLocation][$selectedOpenDayDate] ?? '')
     : '';
-$selectedOpenDayDateLabel = $selectedOpenDayDate !== ''
-    ? formatOpenDayDateLabel($selectedOpenDayDate, $selectedSessionLabel)
-    : '';
+$selectedOpenDayDateLabel = ($isOrientamento || $selectedOpenDayDate === $DATE_TO_DEFINE)
+    ? $DATE_TO_DEFINE
+    : formatOpenDayDateLabel($selectedOpenDayDate, $selectedSessionLabel);
 $selectedCampusLabelEscaped = htmlspecialchars($selectedCampusLabel);
 $selectedCampusAddressEscaped = htmlspecialchars($selectedCampusAddress);
 $selectedOpenDayDateLabelEscaped = htmlspecialchars($selectedOpenDayDateLabel);
 $requestTypeLabel = $isOrientamento ? 'Orientamento' : 'Open Day';
+$requestTypeSlug = $isOrientamento ? 'orientamento' : 'openday';
 $requestTypeLabelEscaped = htmlspecialchars($requestTypeLabel);
+$dateFieldLabel = $isOrientamento ? 'Data:' : 'Data Open Day:';
+$dateFieldLabelEscaped = htmlspecialchars($dateFieldLabel);
 
 // ── Payload API ────────────────────────────────────────────────────────────
 $data = [
@@ -173,11 +191,8 @@ $data = [
     'course'              => $landingConfig['course'] ?? ['game design'],
     'origin'              => getApiOriginFromConfig($landingConfig, $isOrientamento),
     'how_you_knows'       => (int) $input['how_you_knows'],
+    'open_day_date'       => $selectedOpenDayDate,
 ];
-
-if (!$isOrientamento) {
-    $data['open_day_date'] = $selectedOpenDayDate;
-}
 
 // ── Caricamento configurazione da .env ─────────────────────────────────────
 function loadEnv(string $path): array
@@ -324,10 +339,10 @@ if (is_readable($logoPath)) {
 $userSubject = $isOrientamento
     ? 'Iscrizione confermata – Orientamento Game Design | IUAD'
     : 'Iscrizione confermata – Open Day Game Design | IUAD';
-$openDayDateRow = $isOrientamento ? '' : "
+$openDayDateRow = "
                     <tr>
                       <td style='padding-bottom:10px;font-family:Arial,sans-serif;font-size:14px;'>
-                        <strong style='color:#b2ab38;'>Data Open Day:</strong>
+                        <strong style='color:#b2ab38;'>$dateFieldLabelEscaped</strong>
                         <span style='color:#201f1f;'> $selectedOpenDayDateLabelEscaped</span>
                       </td>
                     </tr>";
@@ -428,7 +443,7 @@ if (!$userMailSent) {
 $academySubject = $isOrientamento
     ? 'Nuova iscrizione Orientamento – Game Design'
     : 'Nuova iscrizione Open Day – Game Design';
-$academyOpenDayDateRow = $isOrientamento ? '' : "<p style='margin:0 0 8px;'><strong>Data Open Day:</strong> $selectedOpenDayDateLabelEscaped</p>";
+$academyOpenDayDateRow = "<p style='margin:0 0 8px;'><strong>$dateFieldLabelEscaped</strong> $selectedOpenDayDateLabelEscaped</p>";
 $academyBody = "
 <!DOCTYPE html>
 <html lang='it'>
@@ -521,7 +536,7 @@ ob_end_clean();
 $redirectQuery = http_build_query(array_filter([
     'sede' => $selectedCampusLabel,
     'data' => $selectedOpenDayDateLabel !== '' ? $selectedOpenDayDateLabel : null,
-    'tipo' => $requestTypeLabel,
+    'tipo' => $requestTypeSlug,
 ]));
 
 echo json_encode([

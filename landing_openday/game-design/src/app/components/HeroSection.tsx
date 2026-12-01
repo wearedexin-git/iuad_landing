@@ -7,7 +7,14 @@ import {
 } from "../utils/validation";
 import { preloadThankYouPage, trackFormEvent } from "../utils/preload";
 import openDayConfig from "../config/openday-config.json";
-import { IS_ORIENTAMENTO } from "../config/landing-config";
+import {
+  DATE_TO_DEFINE,
+  HIDE_DATE_FIELD,
+  IS_ORIENTAMENTO_GLOBAL,
+  campusNeedsDateField,
+  isCampusOrientamento,
+  type CampusConfig,
+} from "../config/landing-config";
 
 function ArrowDownIcon() {
   return (
@@ -70,36 +77,33 @@ type Session = {
   label?: string;
 };
 
-type Campus = {
-  id: string;
-  label: string;
-  apiValue: string;
-  address?: string;
-  mode?: "onsite" | "online";
-  sessions?: Session[];
-};
+type Campus = CampusConfig;
 
-/** Sedi attive: in modalità Open Day solo con sessioni; in orientamento tutte le sedi configurate */
-const CAMPUSES = (openDayConfig.campuses as Campus[]).filter((campus) =>
-  IS_ORIENTAMENTO
-    ? Boolean(campus.id && campus.label && campus.apiValue)
-    : Array.isArray(campus.sessions) && campus.sessions.length > 0,
-);
+/** Sedi attive: Orientamento globale/sede, oppure Open Day con almeno una sessione */
+const CAMPUSES = (openDayConfig.campuses as Campus[]).filter((campus) => {
+  if (!campus.id || !campus.label || !campus.apiValue) return false;
+  if (IS_ORIENTAMENTO_GLOBAL || campus.is_orientamento === true) return true;
+  return Array.isArray(campus.sessions) && campus.sessions.length > 0;
+});
 
-const IS_SINGLE_CAMPUS = CAMPUSES.length === 1;
-const SINGLE_CAMPUS = IS_SINGLE_CAMPUS ? CAMPUSES[0] : undefined;
-const SINGLE_CAMPUS_SESSIONS = SINGLE_CAMPUS?.sessions ?? [];
-/** Una sede e più date: serve solo il select data (niente select sede) */
-const SHOW_DATE_ONLY_FOR_SINGLE_CAMPUS =
-  !IS_ORIENTAMENTO && IS_SINGLE_CAMPUS && SINGLE_CAMPUS_SESSIONS.length > 1;
-/** Più sedi: select sede (+ data in modalità Open Day) */
-const SHOW_SEDE_AND_DATE_ROW = !IS_ORIENTAMENTO && CAMPUSES.length > 1;
-/** Più sedi in orientamento: solo select sede */
-const SHOW_SEDE_ONLY_ROW = IS_ORIENTAMENTO && CAMPUSES.length > 1;
+const SHOW_CAMPUS_SELECT = CAMPUSES.length > 1;
+/** Titolo Prenota se esiste almeno una sede Orientamento (globale o per sede) */
+const FORM_TITLE =
+  IS_ORIENTAMENTO_GLOBAL || CAMPUSES.some((campus) => campus.is_orientamento === true)
+    ? "Prenota"
+    : "Registrati";
+
+function resolveInitialOpenDayDate(campus: Campus | null) {
+  if (!campus) return "";
+  if (isCampusOrientamento(campus) || !campusNeedsDateField(campus)) {
+    return DATE_TO_DEFINE;
+  }
+  const sessions = campus.sessions ?? [];
+  return sessions.length === 1 ? sessions[0].apiDateTime : "";
+}
 
 function initialHeroFormState() {
   const single = CAMPUSES.length === 1 ? CAMPUSES[0] : null;
-  const sessions = single?.sessions ?? [];
   return {
     nome: "",
     cognome: "",
@@ -107,7 +111,7 @@ function initialHeroFormState() {
     telefono: "",
     comeConosciuto: "",
     campusId: single ? single.id : "",
-    openDayDate: sessions.length === 1 ? sessions[0].apiDateTime : "",
+    openDayDate: resolveInitialOpenDayDate(single),
   };
 }
 
@@ -161,7 +165,13 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
     [formData.campusId],
   );
 
+  const selectedIsOrientamento = isCampusOrientamento(selectedCampus);
   const availableSessions = selectedCampus?.sessions ?? [];
+  const dateFieldEnabled =
+    !HIDE_DATE_FIELD && Boolean(selectedCampus) && campusNeedsDateField(selectedCampus);
+  const submitOpenDayDate = selectedIsOrientamento
+    ? DATE_TO_DEFINE
+    : formData.openDayDate;
 
   // Preload pagina di ringraziamento quando l'utente inizia a compilare
   useEffect(() => {
@@ -171,23 +181,51 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
     }
   }, [hasInteracted]);
 
-  // Pre-seleziona la data se la sede scelta ha una sola sessione
+  // Allinea la data alla sede: Orientamento → "Da definire"; Open Day → sessioni
   useEffect(() => {
-    if (availableSessions.length === 1) {
-      const onlySession = availableSessions[0].apiDateTime;
+    if (!selectedCampus) {
+      if (formData.openDayDate !== "") {
+        setFormData((prev) => ({ ...prev, openDayDate: "" }));
+      }
+      return;
+    }
+
+    if (isCampusOrientamento(selectedCampus) || !campusNeedsDateField(selectedCampus)) {
+      if (formData.openDayDate !== DATE_TO_DEFINE) {
+        setFormData((prev) => ({ ...prev, openDayDate: DATE_TO_DEFINE }));
+      }
+      return;
+    }
+
+    const sessions = selectedCampus.sessions ?? [];
+    if (sessions.length === 1) {
+      const onlySession = sessions[0].apiDateTime;
       if (formData.openDayDate !== onlySession) {
         setFormData((prev) => ({ ...prev, openDayDate: onlySession }));
       }
       return;
     }
 
-    if (formData.openDayDate !== "" && !availableSessions.some((session) => session.apiDateTime === formData.openDayDate)) {
+    if (
+      formData.openDayDate !== "" &&
+      formData.openDayDate !== DATE_TO_DEFINE &&
+      !sessions.some((session) => session.apiDateTime === formData.openDayDate)
+    ) {
       setFormData((prev) => ({ ...prev, openDayDate: "" }));
     }
-  }, [availableSessions, formData.openDayDate]);
+  }, [selectedCampus, formData.openDayDate]);
 
   const handleInputChange = (field: keyof typeof formData, value: string) => {
-    setFormData({ ...formData, [field]: value });
+    if (field === "campusId") {
+      const nextCampus = CAMPUSES.find((campus) => campus.id === value) ?? null;
+      setFormData({
+        ...formData,
+        campusId: value,
+        openDayDate: resolveInitialOpenDayDate(nextCampus),
+      });
+    } else {
+      setFormData({ ...formData, [field]: value });
+    }
     if (!hasInteracted) {
       setHasInteracted(true);
     }
@@ -241,7 +279,10 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
       return;
     }
 
-    if (!IS_ORIENTAMENTO && !formData.openDayDate) {
+    if (
+      campusNeedsDateField(selectedCampus) &&
+      (!formData.openDayDate || formData.openDayDate === DATE_TO_DEFINE)
+    ) {
       setErrorMsg("Seleziona la data.");
       return;
     }
@@ -249,7 +290,8 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
     setStatus("loading");
     trackFormEvent("FormSubmitted", {
       campus: selectedCampus.apiValue,
-      ...(IS_ORIENTAMENTO ? {} : { open_day_date: formData.openDayDate }),
+      open_day_date: submitOpenDayDate,
+      tipo_richiesta: selectedIsOrientamento ? "orientamento" : "openday",
     });
 
     const base = import.meta.env.BASE_URL;
@@ -264,7 +306,7 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
           phone_number:  sanitizeInput(formData.telefono),
           how_you_knows: formData.comeConosciuto,
           location:      selectedCampus.apiValue,
-          ...(IS_ORIENTAMENTO ? {} : { open_day_date: formData.openDayDate }),
+          open_day_date: submitOpenDayDate,
         }),
       });
 
@@ -276,7 +318,7 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
         trackFormEvent("FormError", {
           error: "Invalid JSON from submit.php",
           campus: selectedCampus.apiValue,
-          open_day_date: formData.openDayDate,
+          open_day_date: submitOpenDayDate,
         });
         setStatus("error");
         setErrorMsg(
@@ -290,7 +332,7 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
       if (data.success) {
         trackFormEvent("FormSuccess", {
           campus: selectedCampus.apiValue,
-          open_day_date: formData.openDayDate,
+          open_day_date: submitOpenDayDate,
         });
         const redirectPath = (data.redirect ?? "grazie-per-aver-compilato-il-form.html").replace(/^\//, "");
         window.location.href = base + redirectPath;
@@ -298,7 +340,7 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
         trackFormEvent("FormError", {
           error: data.message,
           campus: selectedCampus.apiValue,
-          open_day_date: formData.openDayDate,
+          open_day_date: submitOpenDayDate,
         });
         setStatus("error");
         setErrorMsg(data.message ?? "Si è verificato un errore. Riprova.");
@@ -307,7 +349,7 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
       trackFormEvent("FormError", {
         error: "Network error",
         campus: selectedCampus.apiValue,
-        open_day_date: formData.openDayDate,
+        open_day_date: submitOpenDayDate,
       });
       setStatus("error");
       setErrorMsg(
@@ -335,23 +377,36 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
 
             <div className="flex flex-col gap-4 items-start w-full">
               <p className={HERO_BODY_COPY_CLASS}>
-                Vieni a scoprire il nostro{" "}
-                <span className="font-bold">Corso Triennale di I Livello</span>, parla
-                con gli <span className="font-bold">studenti</span> e conosci i
-                nostri <span className="font-bold">professionisti.</span>
+                {IS_ORIENTAMENTO_GLOBAL ? (
+                  <>
+                    Vieni a scoprire il nostro{" "}
+                    <span className="font-bold">Corso Triennale di I Livello</span>,{" "}
+                    il <span className="font-bold">team di orientamento</span> ti
+                    guiderà nella scelta del percorso accademico.
+                  </>
+                ) : (
+                  <>
+                    Vieni a scoprire il nostro{" "}
+                    <span className="font-bold">Corso Triennale di I Livello</span>, parla
+                    con gli <span className="font-bold">studenti</span> e conosci i
+                    nostri <span className="font-bold">professionisti.</span>
+                  </>
+                )}
               </p>
 
               <div className="flex flex-col gap-6">
-                {IS_ORIENTAMENTO ? (
+                {IS_ORIENTAMENTO_GLOBAL && (
                   <p className={HERO_BODY_COPY_CLASS}>
                     Compila il form e prenota il tuo orientamento personalizzato
                   </p>
-                ) : CAMPUSES.length === 0 ? (
+                )}
+
+                {CAMPUSES.length === 0 ? (
                   <p className={HERO_BODY_COPY_CLASS}>
-                    Non risultano sedi con date Open Day attive. In{" "}
+                    Non risultano sedi attive. In{" "}
                     <span className="font-bold">openday-config.json</span> serve almeno una voce in{" "}
-                    <span className="font-bold">campuses</span> con{" "}
-                    <span className="font-bold">sessions</span> contenente almeno una data.
+                    <span className="font-bold">campuses</span> con sessioni Open Day oppure{" "}
+                    <span className="font-bold">is_orientamento</span> attivo.
                   </p>
                 ) : (
                   CAMPUSES.map((campus) => (
@@ -362,11 +417,13 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
                       <span className={HERO_BODY_COPY_CLASS}>
                         {getCampusDisplayLocation(campus)}
                       </span>
-                      <div className={HERO_BODY_COPY_CLASS}>
-                        {(campus.sessions ?? []).map((session) => (
-                          <p key={session.id}>{formatSessionDisplay(session)}</p>
-                        ))}
-                      </div>
+                      {!isCampusOrientamento(campus) && (
+                        <div className={HERO_BODY_COPY_CLASS}>
+                          {(campus.sessions ?? []).map((session) => (
+                            <p key={session.id}>{formatSessionDisplay(session)}</p>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -387,7 +444,7 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
 
         <div className="bg-[#b2ab38] rounded-[24px] p-6 flex flex-col gap-3 w-full">
           <h2 className="font-tiempos text-[length:calc(40px-2pt)] md:text-[length:calc(52px-2pt)] xl:text-[length:calc(60px-2pt)] text-[#fbf6c3] leading-[1]">
-            {IS_ORIENTAMENTO ? "Prenota" : "Registrati"}
+            {FORM_TITLE}
           </h2>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -453,108 +510,77 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
                 </div>
               </div>
 
-              {/* Sede + Data: solo se ci sono più sedi; una sede + più date: solo Data */}
-              {SHOW_SEDE_ONLY_ROW && (
-                <div className="flex flex-col gap-[4px]">
-                  <label className="font-sarabun font-medium text-[#fbf6c3] text-[length:calc(18px-2pt)] leading-[2.5]">
-                    Sede *
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={formData.campusId}
-                      onChange={(e) => handleInputChange("campusId", e.target.value)}
-                      className="bg-[#fbfbfb] border border-white rounded-full px-4 py-3 font-sarabun font-light text-[length:calc(14px-2pt)] text-[#444] outline-none focus:ring-2 focus:ring-white/50 transition-all w-full appearance-none pr-10"
-                      required
-                    >
-                      <option value="">Seleziona la sede</option>
-                      {CAMPUSES.map((campus) => (
-                        <option key={campus.id} value={campus.id}>
-                          {campus.label}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                      <ArrowDownIcon />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {SHOW_SEDE_AND_DATE_ROW && (
-                <div className="flex flex-col gap-4 md:flex-row md:gap-4">
-                  <div className="flex-1 flex flex-col gap-[4px] min-w-0">
-                    <label className="font-sarabun font-medium text-[#fbf6c3] text-[length:calc(18px-2pt)] leading-[2.5]">
-                      Sede *
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={formData.campusId}
-                        onChange={(e) => handleInputChange("campusId", e.target.value)}
-                        className="bg-[#fbfbfb] border border-white rounded-full px-4 py-3 font-sarabun font-light text-[length:calc(14px-2pt)] text-[#444] outline-none focus:ring-2 focus:ring-white/50 transition-all w-full appearance-none pr-10"
-                        required
-                      >
-                        <option value="">Seleziona la sede</option>
-                        {CAMPUSES.map((campus) => (
-                          <option key={campus.id} value={campus.id}>
-                            {campus.label}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                        <ArrowDownIcon />
+              {/* Sede (se più di una) + Data (nascosta solo in Orientamento globale) */}
+              {(SHOW_CAMPUS_SELECT || !HIDE_DATE_FIELD) && (
+                <div
+                  className={
+                    SHOW_CAMPUS_SELECT && !HIDE_DATE_FIELD
+                      ? "flex flex-col gap-4 md:flex-row md:gap-4"
+                      : "flex flex-col gap-4"
+                  }
+                >
+                  {SHOW_CAMPUS_SELECT && (
+                    <div className="flex-1 flex flex-col gap-[4px] min-w-0">
+                      <label className="font-sarabun font-medium text-[#fbf6c3] text-[length:calc(18px-2pt)] leading-[2.5]">
+                        Sede *
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={formData.campusId}
+                          onChange={(e) => handleInputChange("campusId", e.target.value)}
+                          className="bg-[#fbfbfb] border border-white rounded-full px-4 py-3 font-sarabun font-light text-[length:calc(14px-2pt)] text-[#444] outline-none focus:ring-2 focus:ring-white/50 transition-all w-full appearance-none pr-10"
+                          required
+                        >
+                          <option value="">Seleziona la sede</option>
+                          {CAMPUSES.map((campus) => (
+                            <option key={campus.id} value={campus.id}>
+                              {campus.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                          <ArrowDownIcon />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex-1 flex flex-col gap-[4px] min-w-0">
-                    <label className="font-sarabun font-medium text-[#fbf6c3] text-[length:calc(18px-2pt)] leading-[2.5]">
-                      Data *
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={formData.openDayDate}
-                        onChange={(e) => handleInputChange("openDayDate", e.target.value)}
-                        className="bg-[#fbfbfb] border border-white rounded-full px-4 py-3 font-sarabun font-light text-[length:calc(14px-2pt)] text-[#444] outline-none focus:ring-2 focus:ring-white/50 transition-all w-full appearance-none pr-10 disabled:opacity-70"
-                        required
-                        disabled={availableSessions.length === 0}
-                      >
-                        <option value="">Seleziona Giorno</option>
-                        {availableSessions.map((session) => (
-                          <option key={session.id} value={session.apiDateTime}>
-                            {formatSessionDisplay(session)}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                        <ArrowDownIcon />
+                  )}
+
+                  {!HIDE_DATE_FIELD && (
+                    <div className="flex-1 flex flex-col gap-[4px] min-w-0">
+                      <label className="font-sarabun font-medium text-[#fbf6c3] text-[length:calc(18px-2pt)] leading-[2.5]">
+                        Data *
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={formData.openDayDate}
+                          onChange={(e) => handleInputChange("openDayDate", e.target.value)}
+                          className="bg-[#fbfbfb] border border-white rounded-full px-4 py-3 font-sarabun font-light text-[length:calc(14px-2pt)] text-[#444] outline-none focus:ring-2 focus:ring-white/50 transition-all w-full appearance-none pr-10 disabled:opacity-70"
+                          required={dateFieldEnabled}
+                          disabled={!dateFieldEnabled}
+                        >
+                          {!selectedCampus && (
+                            <option value="">Seleziona prima la sede</option>
+                          )}
+                          {selectedCampus && selectedIsOrientamento && (
+                            <option value={DATE_TO_DEFINE}>{DATE_TO_DEFINE}</option>
+                          )}
+                          {selectedCampus && !selectedIsOrientamento && (
+                            <>
+                              <option value="">Seleziona Giorno</option>
+                              {availableSessions.map((session) => (
+                                <option key={session.id} value={session.apiDateTime}>
+                                  {formatSessionDisplay(session)}
+                                </option>
+                              ))}
+                            </>
+                          )}
+                        </select>
+                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                          <ArrowDownIcon />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {SHOW_DATE_ONLY_FOR_SINGLE_CAMPUS && (
-                <div className="flex flex-col gap-[4px]">
-                  <label className="font-sarabun font-medium text-[#fbf6c3] text-[length:calc(18px-2pt)] leading-[2.5]">
-                    Data *
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={formData.openDayDate}
-                      onChange={(e) => handleInputChange("openDayDate", e.target.value)}
-                      className="bg-[#fbfbfb] border border-white rounded-full px-4 py-3 font-sarabun font-light text-[length:calc(14px-2pt)] text-[#444] outline-none focus:ring-2 focus:ring-white/50 transition-all w-full appearance-none pr-10"
-                      required
-                    >
-                      <option value="">Seleziona Giorno</option>
-                      {SINGLE_CAMPUS_SESSIONS.map((session) => (
-                        <option key={session.id} value={session.apiDateTime}>
-                          {formatSessionDisplay(session)}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                      <ArrowDownIcon />
-                    </div>
-                  </div>
+                  )}
                 </div>
               )}
 
