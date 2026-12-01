@@ -77,18 +77,10 @@ $landingConfigPath = file_exists($landingConfigPathProd)
     ? $landingConfigPathProd
     : $landingConfigPathDev;
 $landingConfig = loadJsonConfig($landingConfigPath);
-$isOrientamento = !empty($landingConfig['is_orientamento']);
+$isOrientamentoGlobal = !empty($landingConfig['is_orientamento']);
 $campuses = $landingConfig['campuses'] ?? [];
-
-$requestOrigin = $landingConfig['origin'] ?? ['website', 'landing', 'openday'];
-if ($isOrientamento) {
-    $requestOrigin = array_values(array_map(
-        static fn ($item) => $item === 'openday' ? 'orientamento' : $item,
-        $requestOrigin
-    ));
-}
-
-$requestTypeLabel = $isOrientamento ? 'Orientamento' : 'Open Day';
+$originBase = $landingConfig['origin'] ?? ['website', 'landing', 'openday'];
+$dateDaDefinire = 'Da definire';
 
 $campusesByApiValue = [];
 $sessionsByCampusApiValue = [];
@@ -112,10 +104,7 @@ foreach ($campuses as $campus) {
 }
 
 // ── Validazione campi obbligatori ──────────────────────────────────────────
-$required = ['first_name', 'last_name', 'email', 'phone_number', 'how_you_knows', 'location'];
-if (!$isOrientamento) {
-    $required[] = 'open_day_date';
-}
+$required = ['first_name', 'last_name', 'email', 'phone_number', 'how_you_knows', 'location', 'open_day_date'];
 foreach ($required as $field) {
     if (empty($input[$field])) {
         ob_end_clean();
@@ -126,7 +115,7 @@ foreach ($required as $field) {
 }
 
 $selectedLocation = trim((string) $input['location']);
-$selectedOpenDayDate = $isOrientamento ? '' : trim((string) ($input['open_day_date'] ?? ''));
+$selectedOpenDayDate = trim((string) $input['open_day_date']);
 
 if (!isset($campusesByApiValue[$selectedLocation])) {
     ob_end_clean();
@@ -135,25 +124,54 @@ if (!isset($campusesByApiValue[$selectedLocation])) {
     exit();
 }
 
-if (!$isOrientamento && !in_array($selectedOpenDayDate, $sessionsByCampusApiValue[$selectedLocation], true)) {
-    ob_end_clean();
-    http_response_code(422);
-    echo json_encode(['success' => false, 'message' => 'Data Open Day non valida per la sede selezionata.']);
-    exit();
+$selectedCampusConfig = $campusesByApiValue[$selectedLocation];
+$isOrientamento = $isOrientamentoGlobal || !empty($selectedCampusConfig['is_orientamento']);
+
+$requestOrigin = $originBase;
+if ($isOrientamento) {
+    $requestOrigin = array_values(array_map(
+        static fn ($item) => $item === 'openday' ? 'orientamento' : $item,
+        $requestOrigin
+    ));
 }
 
-$selectedCampusConfig = $campusesByApiValue[$selectedLocation];
+$availableDatesForCampus = $sessionsByCampusApiValue[$selectedLocation] ?? [];
+if ($isOrientamento) {
+    // Orientamento (globale o per sede): accetta solo "Da definire"
+    if ($selectedOpenDayDate !== $dateDaDefinire) {
+        ob_end_clean();
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Per Orientamento la data deve essere "Da definire".']);
+        exit();
+    }
+} elseif (count($availableDatesForCampus) === 0) {
+    // Open Day senza sessioni: accetta "Da definire"
+    if ($selectedOpenDayDate !== $dateDaDefinire) {
+        ob_end_clean();
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Data Open Day non valida per la sede selezionata.']);
+        exit();
+    }
+} else {
+    if (!in_array($selectedOpenDayDate, $availableDatesForCampus, true)) {
+        ob_end_clean();
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Data Open Day non valida per la sede selezionata.']);
+        exit();
+    }
+}
+
 $selectedCampusLabel = (string) ($selectedCampusConfig['label'] ?? $selectedLocation);
 $selectedCampusAddress = (string) ($selectedCampusConfig['address'] ?? '');
-$selectedSessionLabel = $selectedOpenDayDate !== ''
-    ? (string) ($sessionLabelsByCampusApiValue[$selectedLocation][$selectedOpenDayDate] ?? '')
-    : '';
-$selectedOpenDayDateLabel = $selectedOpenDayDate !== ''
-    ? formatOpenDayDateLabel($selectedOpenDayDate, $selectedSessionLabel)
-    : '';
+$selectedSessionLabel = (string) ($sessionLabelsByCampusApiValue[$selectedLocation][$selectedOpenDayDate] ?? '');
+$selectedOpenDayDateLabel = formatOpenDayDateLabel($selectedOpenDayDate, $selectedSessionLabel);
 $selectedCampusLabelEscaped = htmlspecialchars($selectedCampusLabel);
 $selectedCampusAddressEscaped = htmlspecialchars($selectedCampusAddress);
 $selectedOpenDayDateLabelEscaped = htmlspecialchars($selectedOpenDayDateLabel);
+
+$requestTypeLabel = $isOrientamento ? 'Orientamento' : 'Open Day';
+$dateFieldLabel = $isOrientamento ? 'Data Orientamento' : 'Data Open Day';
+$modeQueryValue = $isOrientamento ? 'orientamento' : 'openday';
 
 // ── Payload API ────────────────────────────────────────────────────────────
 $data = [
@@ -167,11 +185,8 @@ $data = [
     'course'              => $landingConfig['course'] ?? ['regia per il cinema e la pubblicità'],
     'origin'              => $requestOrigin,
     'how_you_knows'       => (int) $input['how_you_knows'],
+    'open_day_date'       => $selectedOpenDayDate,
 ];
-
-if (!$isOrientamento) {
-    $data['open_day_date'] = $selectedOpenDayDate;
-}
 
 // ── Caricamento configurazione da .env ─────────────────────────────────────
 function loadEnv(string $path): array
@@ -318,15 +333,6 @@ if (is_readable($logoPath)) {
 $userSubject = $isOrientamento
     ? 'Prenotazione confermata – Orientamento Regia per il Cinema e la Pubblicità | IUAD'
     : 'Iscrizione confermata – Open Day Regia per il Cinema e la Pubblicità | IUAD';
-$openDayDateEmailRow = $isOrientamento
-    ? ''
-    : "
-                    <tr>
-                      <td style='padding-bottom:10px;font-family:Arial,sans-serif;font-size:14px;'>
-                        <strong style='color:#801718;'>Data Open Day:</strong>
-                        <span style='color:#201f1f;'> $selectedOpenDayDateLabelEscaped</span>
-                      </td>
-                    </tr>";
 $userBody = "
 <!DOCTYPE html>
 <html lang='it'>
@@ -388,7 +394,12 @@ $userBody = "
                         <span style='color:#201f1f;'> $selectedCampusLabelEscaped</span>
                       </td>
                     </tr>
-                    $openDayDateEmailRow
+                    <tr>
+                      <td style='padding-bottom:10px;font-family:Arial,sans-serif;font-size:14px;'>
+                        <strong style='color:#801718;'>{$dateFieldLabel}:</strong>
+                        <span style='color:#201f1f;'> $selectedOpenDayDateLabelEscaped</span>
+                      </td>
+                    </tr>
                     <tr>
                       <td style='padding-bottom:10px;font-family:Arial,sans-serif;font-size:14px;'>
                         <strong style='color:#801718;'>Indirizzo sede:</strong>
@@ -424,9 +435,6 @@ if (!$userMailSent) {
 $academySubject = $isOrientamento
     ? 'Nuova prenotazione Orientamento – Regia per il Cinema e la Pubblicità'
     : 'Nuova iscrizione Open Day – Regia per il Cinema e la Pubblicità';
-$openDayDateAcademyRow = $isOrientamento
-    ? ''
-    : "<p style='margin:0 0 8px;'><strong>Data Open Day:</strong> $selectedOpenDayDateLabelEscaped</p>";
 $academyBody = "
 <!DOCTYPE html>
 <html lang='it'>
@@ -483,7 +491,7 @@ $academyBody = "
                 <td style='padding-top:16px;font-size:14px;color:#201f1f;font-family:Arial,sans-serif;line-height:1.5;'>
                   <p style='margin:0 0 8px;'><strong>Tipo Richiesta:</strong> $requestTypeLabel</p>
                   <p style='margin:0 0 8px;'><strong>Sede:</strong> $selectedCampusLabelEscaped</p>
-                  $openDayDateAcademyRow
+                  <p style='margin:0 0 8px;'><strong>{$dateFieldLabel}:</strong> $selectedOpenDayDateLabelEscaped</p>
                   <p style='margin:0 0 8px;'><strong>Indirizzo sede:</strong> $selectedCampusAddressEscaped</p>
                   <p style='margin:0 0 8px;'><strong>Corso:</strong> Regia per il Cinema e la Pubblicità</p>
                   <p style='margin:0;'><strong>Come ci hai conosciuto:</strong> $howYouKnowsLabel</p>
@@ -516,14 +524,11 @@ if (!$academyMailSent) {
 
 // ── Risposta al frontend ───────────────────────────────────────────────────
 ob_end_clean();
-$redirectQueryParams = ['sede' => $selectedCampusLabel];
-if (!$isOrientamento) {
-    $redirectQueryParams['data'] = $selectedOpenDayDateLabel;
-}
-if ($isOrientamento) {
-    $redirectQueryParams['tipo'] = 'orientamento';
-}
-$redirectQuery = http_build_query($redirectQueryParams);
+$redirectQuery = http_build_query([
+    'sede' => $selectedCampusLabel,
+    'data' => $selectedOpenDayDateLabel,
+    'tipo' => $modeQueryValue,
+]);
 
 echo json_encode([
     'success'       => true,

@@ -156,13 +156,14 @@
       alt="IUAD Accademia di Moda e Design"
     />
 
-    <h1>Iscrizione confermata!</h1>
+    <h1 id="thankyou-title">Iscrizione confermata!</h1>
 
     <p id="thankyou-message">Grazie per aver completato la registrazione all'<strong>Open Day</strong> di IUAD. Ti abbiamo inviato una mail di conferma.<br>Non vediamo l'ora di incontrarti!</p>
 
+    <p><strong>Tipo richiesta:</strong> <span id="request-type">Open Day</span></p>
     <p><strong>Corso:</strong> Regia per il Cinema e la Pubblicità</p>
     <p><strong>Sede:</strong> <span id="selected-sede">-</span></p>
-    <p id="selected-data-row"><strong>Data Open Day:</strong> <span id="selected-data">-</span></p>
+    <p id="selected-data-row"><strong id="selected-data-label">Data Open Day:</strong> <span id="selected-data">-</span></p>
 
     <a class="back-btn" href="index.html">Torna alla pagina</a>
 
@@ -171,50 +172,82 @@
 </body>
 <script>
   (function () {
+    const COURSE_LABEL = 'Regia per il Cinema e la Pubblicità';
     const params = new URLSearchParams(window.location.search);
-    const isOrientamento = params.get('tipo') === 'orientamento';
     const sede = params.get('sede') || 'Milano';
     const data = params.get('data') || '-';
+    const tipoParam = (params.get('tipo') || '').toLowerCase();
 
-    const messageNode = document.getElementById('thankyou-message');
+    function applyMode(isOrientamento) {
+      const requestType = isOrientamento ? 'Orientamento' : 'Open Day';
+      const pageTitle = isOrientamento
+        ? 'Orientamento – ' + COURSE_LABEL + ' | IUAD'
+        : 'Open Day – ' + COURSE_LABEL + ' | IUAD';
+      const dataLabel = isOrientamento ? 'Data Orientamento:' : 'Data Open Day:';
+      const thankYouEvent = isOrientamento ? 'thankyou_orientation' : 'thankyou_openday';
+
+      document.title = pageTitle;
+
+      const titleNode = document.getElementById('thankyou-title');
+      if (titleNode) {
+        titleNode.textContent = isOrientamento ? 'Prenotazione confermata!' : 'Iscrizione confermata!';
+      }
+
+      const messageNode = document.getElementById('thankyou-message');
+      if (messageNode) {
+        messageNode.innerHTML = isOrientamento
+          ? 'Grazie per aver prenotato il tuo <strong>orientamento personalizzato</strong> con IUAD. Ti abbiamo inviato una mail di conferma.<br>Ti contatteremo presto per i dettagli!'
+          : 'Grazie per aver completato la registrazione all\'<strong>Open Day</strong> di IUAD. Ti abbiamo inviato una mail di conferma.<br>Non vediamo l\'ora di incontrarti!';
+      }
+
+      const typeNode = document.getElementById('request-type');
+      if (typeNode) typeNode.textContent = requestType;
+
+      const dataLabelNode = document.getElementById('selected-data-label');
+      if (dataLabelNode) dataLabelNode.textContent = dataLabel;
+
+      const dataRow = document.getElementById('selected-data-row');
+      const dataNode = document.getElementById('selected-data');
+      if (dataNode) dataNode.textContent = data;
+      if (dataRow) {
+        const hasRealDate = data && data !== '-' && data.toLowerCase() !== 'da definire';
+        dataRow.hidden = isOrientamento && !hasRealDate;
+        if (!isOrientamento) dataRow.hidden = false;
+      }
+
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', 'Lead', {
+          content_name: 'Landing - ' + COURSE_LABEL,
+          sede: sede,
+          request_type: requestType
+        });
+      }
+
+      if (Array.isArray(window.dataLayer)) {
+        window.dataLayer.push({
+          event: thankYouEvent,
+          sede: sede,
+          request_type: requestType
+        });
+      }
+    }
+
     const sedeNode = document.getElementById('selected-sede');
-    const dataNode = document.getElementById('selected-data');
-    const dataRowNode = document.getElementById('selected-data-row');
-
-    if (messageNode && isOrientamento) {
-      messageNode.innerHTML = 'Grazie per aver prenotato il tuo <strong>orientamento personalizzato</strong> con IUAD. Ti abbiamo inviato una mail di conferma.<br>Ti contatteremo presto per i dettagli!';
-    }
     if (sedeNode) sedeNode.textContent = sede;
-    if (dataNode && !isOrientamento) dataNode.textContent = data;
-    if (dataRowNode && isOrientamento) dataRowNode.style.display = 'none';
 
-    if (typeof window.fbq === 'function') {
-      window.fbq('track', 'Lead', {
-        content_name: 'Landing - Regia per il Cinema e la Pubblicità',
-        sede: sede,
-        ...(isOrientamento ? { tipo: 'orientamento' } : { open_day_date: data })
-      });
+    if (tipoParam === 'orientamento' || tipoParam === 'openday') {
+      applyMode(tipoParam === 'orientamento');
+      return;
     }
 
-    /* Google tag gtag.js AW-1001604186 (disattivato — gestito via GTM)
-    if (typeof window.gtag === 'function') {
-      window.gtag('event', 'conversion', {
-        send_to: 'AW-1001604186/uFRTCIf4hoMcENqIzd0D',
-        value: 1.0,
-        currency: 'EUR',
-        sede: sede,
-        ...(isOrientamento ? { tipo: 'orientamento' } : { open_day_date: data })
+    fetch('config/openday-config.json', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (config) {
+        applyMode(Boolean(config && config.is_orientamento === true));
+      })
+      .catch(function () {
+        applyMode(false);
       });
-    }
-    */
-
-    if (Array.isArray(window.dataLayer)) {
-      window.dataLayer.push({
-        event: isOrientamento ? 'thankyou_orientamento' : 'thankyou_open_day',
-        sede: sede,
-        ...(isOrientamento ? { tipo: 'orientamento' } : { open_day_date: data })
-      });
-    }
   })();
 </script>
 </html>
