@@ -25,8 +25,118 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $input = json_decode(file_get_contents('php://input'), true);
 
+function loadJsonConfig(string $path): array
+{
+    if (!file_exists($path)) {
+        return [];
+    }
+
+    $content = file_get_contents($path);
+    if ($content === false) {
+        return [];
+    }
+
+    $decoded = json_decode($content, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+function formatOpenDayDateLabel(string $openDayDate): string
+{
+    $date = DateTime::createFromFormat('Y-m-d H:i', $openDayDate);
+    if ($date === false) {
+        return $openDayDate;
+    }
+
+    $months = [
+        1 => 'gennaio', 2 => 'febbraio', 3 => 'marzo', 4 => 'aprile',
+        5 => 'maggio', 6 => 'giugno', 7 => 'luglio', 8 => 'agosto',
+        9 => 'settembre', 10 => 'ottobre', 11 => 'novembre', 12 => 'dicembre',
+    ];
+    $month = $months[(int) $date->format('n')] ?? '';
+
+    return sprintf(
+        '%d %s %s, ore %s',
+        (int) $date->format('j'),
+        $month,
+        $date->format('Y'),
+        $date->format('H:i')
+    );
+}
+
+// ── Config landing condivisa frontend/backend ──────────────────────────────
+// In produzione `submit.php` sta nella radice della build (dist/) accanto a
+// `config/openday-config.json` copiato dal plugin Vite `copy-openday-config`.
+// In dev `submit.php` sta in `public/`, quindi il config va cercato un livello
+// sopra, in `src/app/config/`.
+$landingConfigPathProd = __DIR__ . '/config/openday-config.json';
+$landingConfigPathDev  = __DIR__ . '/../src/app/config/openday-config.json';
+$landingConfigPath = file_exists($landingConfigPathProd)
+    ? $landingConfigPathProd
+    : $landingConfigPathDev;
+$landingConfig = loadJsonConfig($landingConfigPath);
+$isOrientamento = !empty($landingConfig['is_orientamento']);
+$campuses = $landingConfig['campuses'] ?? [];
+$courses = $landingConfig['courses'] ?? [];
+
+$coursesByEduarth = [];
+foreach ($courses as $course) {
+    $courseEduarth = trim((string) ($course['nomeEduarth'] ?? ''));
+    if ($courseEduarth === '') {
+        continue;
+    }
+    $coursesByEduarth[$courseEduarth] = $course;
+}
+
+function getApiOriginFromConfig(array $landingConfig, bool $isOrientamento): array
+{
+    $origin = $landingConfig['origin'] ?? ['website', 'landing', 'openday'];
+
+    if (!$isOrientamento) {
+        return $origin;
+    }
+
+    return array_map(
+        static fn ($item) => $item === 'openday' ? 'orientamento' : $item,
+        $origin
+    );
+}
+
+$campusesByApiValue = [];
+$campusIdsByApiValue = [];
+$sessionsByCampusApiValue = [];
+foreach ($campuses as $campus) {
+    $apiValue = trim((string) ($campus['apiValue'] ?? ''));
+    $campusId = trim((string) ($campus['id'] ?? ''));
+    if ($apiValue === '') {
+        continue;
+    }
+
+    $campusesByApiValue[$apiValue] = $campus;
+    if ($campusId !== '') {
+        $campusIdsByApiValue[$apiValue] = $campusId;
+    }
+    $sessionsByCampusApiValue[$apiValue] = [];
+    foreach (($campus['sessions'] ?? []) as $session) {
+        $apiDateTime = trim((string) ($session['apiDateTime'] ?? ''));
+        if ($apiDateTime !== '') {
+            $sessionsByCampusApiValue[$apiValue][] = $apiDateTime;
+        }
+    }
+}
+
+$hasOpenDaySessions = false;
+foreach ($campuses as $campus) {
+    if (!empty($campus['sessions'])) {
+        $hasOpenDaySessions = true;
+        break;
+    }
+}
+
 // ── Validazione campi obbligatori ──────────────────────────────────────────
-$required = ['first_name', 'last_name', 'email', 'phone_number', 'how_you_knows'];
+$required = ['first_name', 'last_name', 'email', 'phone_number', 'how_you_knows', 'location', 'course_eduarth'];
+if (!$isOrientamento && $hasOpenDaySessions) {
+    $required[] = 'open_day_date';
+}
 foreach ($required as $field) {
     if (empty($input[$field])) {
         ob_end_clean();
@@ -36,37 +146,138 @@ foreach ($required as $field) {
     }
 }
 
+$selectedCourseEduarth = trim((string) $input['course_eduarth']);
+if (!isset($coursesByEduarth[$selectedCourseEduarth])) {
+    ob_end_clean();
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'Corso non valido.']);
+    exit();
+}
+
+$selectedCourseConfig = $coursesByEduarth[$selectedCourseEduarth];
+$selectedCourseLabel = (string) ($selectedCourseConfig['nomeCorso'] ?? '');
+$selectedCourseDepartment = trim((string) ($selectedCourseConfig['dipartimento'] ?? ''));
+
+if ($selectedCourseEduarth === '') {
+    ob_end_clean();
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'Corso non configurato correttamente.']);
+    exit();
+}
+
+$selectedLocation = trim((string) $input['location']);
+$selectedOpenDayDate = $isOrientamento ? '' : trim((string) ($input['open_day_date'] ?? ''));
+
+if (!isset($campusesByApiValue[$selectedLocation])) {
+    ob_end_clean();
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'Sede non valida.']);
+    exit();
+}
+
+$selectedCampusIdForCourse = $campusIdsByApiValue[$selectedLocation] ?? '';
+$courseSedi = array_values(array_filter(
+    array_map(static fn ($sedeId) => trim((string) $sedeId), $selectedCourseConfig['sedi'] ?? []),
+    static fn ($sedeId) => $sedeId !== ''
+));
+
+if ($selectedCampusIdForCourse === '' || !in_array($selectedCampusIdForCourse, $courseSedi, true)) {
+    ob_end_clean();
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'Corso non disponibile per la sede selezionata.']);
+    exit();
+}
+
+if (!$isOrientamento && $hasOpenDaySessions && !in_array($selectedOpenDayDate, $sessionsByCampusApiValue[$selectedLocation], true)) {
+    ob_end_clean();
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'Data Open Day non valida per la sede selezionata.']);
+    exit();
+}
+
+$selectedCampusConfig = $campusesByApiValue[$selectedLocation];
+$selectedCampusLabel = (string) ($selectedCampusConfig['label'] ?? $selectedLocation);
+$selectedCampusAddress = (string) ($selectedCampusConfig['address'] ?? '');
+$selectedOpenDayDateLabel = $selectedOpenDayDate !== '' ? formatOpenDayDateLabel($selectedOpenDayDate) : '';
+$selectedCampusLabelEscaped = htmlspecialchars($selectedCampusLabel);
+$selectedCampusAddressEscaped = htmlspecialchars($selectedCampusAddress);
+$selectedOpenDayDateLabelEscaped = htmlspecialchars($selectedOpenDayDateLabel);
+$selectedCourseLabelEscaped = htmlspecialchars($selectedCourseLabel);
+$selectedCourseDepartmentEscaped = htmlspecialchars($selectedCourseDepartment);
+$requestTypeLabel = $isOrientamento ? 'Orientamento' : 'Informazioni - Best80';
+$requestTypeLabelEscaped = htmlspecialchars($requestTypeLabel);
+
 // ── Payload API ────────────────────────────────────────────────────────────
 $data = [
-    'location'            => 'Milano',
-    'request_description' => 'Richiesta da Landing',
+    'location'            => $selectedLocation,
+    'request_description' => (string) ($landingConfig['requestDescription'] ?? 'Richiesta da Landing'),
     'first_name'          => trim($input['first_name']),
     'last_name'           => trim($input['last_name']),
     'email'               => trim($input['email']),
     'phone_number'        => trim($input['phone_number']),
     'lang'                => 'it',
-    'course'              => ['design e architettura degli interni'],
-    'origin'              => ['website', 'landing', 'openday'],
+    'course'              => [$selectedCourseEduarth],
+    'origin'              => getApiOriginFromConfig($landingConfig, $isOrientamento),
     'how_you_knows'       => (int) $input['how_you_knows'],
 ];
 
-// ── Configurazione ambiente ────────────────────────────────────────────────
-// ⚠️  Passare a $prodToken e $prodApiUrl prima del go-live
-$stagingToken = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImp0aSI6ImJlZTQ3NjEzOTg3Mzc3YzZhZjYzY2EyYjBlMGUxMDJkOWU5M2U5ZmQyYWQwZDU1MWM2OTZjNjc5MGVhZTNjNzU5OGM5NmIwOWY4MjE0YTc1In0.eyJhdWQiOiIxIiwianRpIjoiYmVlNDc2MTM5ODczNzdjNmFmNjNjYTJiMGUwZTEwMmQ5ZTkzZTlmZDJhZDBkNTUxYzY5NmM2NzkwZWFlM2M3NTk4Yzk2YjA5ZjgyMTRhNzUiLCJpYXQiOjE3NzE1NzQ5MjcsIm5iZiI6MTc3MTU3NDkyNywiZXhwIjo0OTI3MjQ4NTI0LCJzdWIiOiI5MjAyNiIsInNjb3BlcyI6W119.ECRkbGiwQQia7i4lqKPh64vfVeakY8Jy19Ar3ZEwqDL7xvmMXVCpBNqe6D9AkhD-V9CGWMxxzKtpGqLGQAbcxUbI1ad4873MnWivWIUUQQcfwiGEelm4RfWKvezw_WKBDK5jShkZfCzBYOSD3V-X_GXpwtb2uBr9cu4JCulhhd_qJRZehKs_soW9A1dZJ8WOqnr_wBpoMyUPd7TVjQxcwbV7ZXAGIn7Qn0RwnrHLloXtoNcVhjcx38SqIgUFB7tZQsQ7vgdGNuW5Wxaz02jV_9HgFgJfum_qcev2yK-cOYjZ48oUVx6_g66jtnniKB7uLN8qTAlLup5ZbWVrmU3p0P9WCW9LtarGpkI2nfqdOeNi9PXAtHRlA9yj5ODBGRM0m9zs5x1R2mOY9OAHGRoG8voulsDpivmu0bws4QgddceAD_3bydlp92STMEZ5SNYkc17wvKTqjX_5jecO4vABjsQzH_fHenZBEDDz8NQY9tAHYxYRWWjsNJOd8j-hXVpUPYdG3fOEbVeMq2FxNj_BzuU6-DbCsibKzmm32HBTC7xtzVCrCFhWBowHmEt1soio8DBnOGL461xD4k5ArSEs_a0IzHpgwlE7SwaIrUm9C1eQLQxwIq8t4fiExToKcAHi5cUJHl7TfjmTRv1devKOCiswCJ-zjb7wBgGa_UnHBCI';
-$prodToken    = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImp0aSI6IjFjMzRhYTE0NGMyN2U2OGRjNmIwYTNhNTU4NjY2YmY2OWExNGUxMTcxZDdhZGZiYWM3ZDI4NjdkYjY3MjJmZmU2NzNiNjU3MWIxYzVkNTBlIn0.eyJhdWQiOiIxIiwianRpIjoiMWMzNGFhMTQ0YzI3ZTY4ZGM2YjBhM2E1NTg2NjZiZjY5YTE0ZTExNzFkN2FkZmJhYzdkMjg2N2RiNjcyMmZmZTY3M2I2NTcxYjFjNWQ1MGUiLCJpYXQiOjE3MTgxODA1MDUsIm5iZiI6MTcxODE4MDUwNSwiZXhwIjo0ODczODU3NjcxLCJzdWIiOiI5MjAyNiIsInNjb3BlcyI6W119.mWLwa-R4Dn4tX-9EIazne_czQfhr-a_r51bmkLvDBGkEKdI7uWYSISSiLwUqqIxx92E-yj9Pjfq6qBnVZ4_KUuy4h9_exDIHRmwdwXwH4X9XZHp3nFV8vHRs35F0mQTyxq92Hh7YRW2dKUvr7-pV5e62d8SpFekAvs-PdI1I128L0nj_oNVzHbgf_geg8DMhFdyRi7_jhx0JhmnzOtWhuwAQCiB7NknHKlbT5DdVbeai_iqCVG-fzhF0cxlfySIyvlQijHrCyI2kRHzqWPrnY_Dt66A5y1jT-1JwWxEx60QP1ZwZ6-EmHThRMPBx5J5aAj1br8C8PVAf5mEUjTqJI1SIKU5nKMMXArj4GH6xprZIVEvG7InLPUnP1HSUXbOY5JLFuZ0pXelbQsLgNmzXmGZVfxiDAXJy8g1awp8hQE0srH6Yw722HJ7Sy6dR6qsxkTvCQcQ8c-KIw5p_07ymTrt3SKiCfvfTbMCOqNNbgX4tiyVOU9BbMjll5p_PwBZUvOALyqCgoprMoFL2HJJ388V7z3x37LZHOq9m2-aSX0YsNfb28kyxDGM7bp8fXg7ZNi1BajfIRZoFBcRY5oe3YM48LTXQX1YM4aZcdnFABjd1mdBlflkfrmfT1efjmjrF6dxALi63nd_JMOysQtoQ4OH9ID82VdOgWWSPymmKJNI';
+if ($selectedCourseDepartment !== '') {
+    $data['department'] = $selectedCourseDepartment;
+}
 
-// ── TODO: Cambia a false e usa $prodToken / $prodApiUrl prima del go-live ──
-$isStaging  = false;
-$apiUrl     = $isStaging
+if (!$isOrientamento && $hasOpenDaySessions) {
+    $data['open_day_date'] = $selectedOpenDayDate;
+}
+
+// ── Caricamento configurazione da .env ─────────────────────────────────────
+function loadEnv(string $path): array
+{
+    if (!file_exists($path)) {
+        return [];
+    }
+    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $env = [];
+    foreach ($lines as $line) {
+        if (strpos(trim($line), '#') === 0) {
+            continue;
+        }
+        if (strpos($line, '=') !== false) {
+            list($key, $value) = explode('=', $line, 2);
+            $env[trim($key)] = trim($value);
+        }
+    }
+    return $env;
+}
+
+$envFile = __DIR__ . '/../.env';
+$env = loadEnv($envFile);
+
+// Fallback per compatibilità con versioni senza .env
+$apiEnvironment = $env['API_ENVIRONMENT'] ?? 'production';
+$isStaging = ($apiEnvironment === 'staging');
+
+$stagingToken = $env['API_TOKEN_STAGING'] ?? '';
+$prodToken = $env['API_TOKEN_PRODUCTION'] ?? '';
+
+// ── Configurazione ambiente ────────────────────────────────────────────────
+$apiUrl = $isStaging
     ? 'https://staging-eduarth.accademiamoda.it/api/leads/steps/create'
     : 'https://eduarth.accademiamoda.it/api/leads/steps/create';
 $bearerToken = $isStaging ? $stagingToken : $prodToken;
 
+// Verifica che il token sia configurato
+if (empty($bearerToken)) {
+    ob_end_clean();
+    http_response_code(500);
+    error_log('[IUAD] Token API non configurato. Verifica il file .env');
+    echo json_encode(['success' => false, 'message' => 'Configurazione server non valida.']);
+    exit();
+}
+
 // ── Email config ───────────────────────────────────────────────────────────
-// ⚠️  In prod: cambia FROM a contact@accademiamoda.it e TO a ufficioculturale@accademiamoda.it
-$emailFrom        = 'contact@accademiamoda.it';
-$emailFromName    = 'Accademia IUAD';
-$emailToAcademy   = 'ufficioculturale@accademiamoda.it'; // → prod: ufficioculturale@accademiamoda.it
+$emailFrom = $env['EMAIL_FROM'] ?? 'contact@accademiamoda.it';
+$emailFromName = $env['EMAIL_FROM_NAME'] ?? 'Accademia IUAD';
+$emailToAcademy = $env['EMAIL_TO_ACADEMY'] ?? 'ufficioculturale@accademiamoda.it';
 
 // ── Chiamata API Eduarth ───────────────────────────────────────────────────
 $ch = curl_init($apiUrl);
@@ -88,6 +299,7 @@ $httpCode  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 // curl_close() rimosso: no-op da PHP 8.0, deprecato in PHP 8.5
 
 if ($curlError) {
+    error_log('[IUAD] cURL error verso Eduarth: ' . $curlError);
     ob_end_clean();
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Errore di connessione all\'API.']);
@@ -113,8 +325,10 @@ function sendHtmlMail(string $to, string $subject, string $body, string $from, s
     $headers .= "Content-type: text/html; charset=UTF-8\r\n";
     $headers .= "From: $fromName <$from>\r\n";
     $headers .= "Reply-To: $from\r\n";
+    $headers .= "Return-Path: $from\r\n";
     $headers .= 'X-Mailer: PHP/' . phpversion();
-    return mail($to, $subject, $body, $headers);
+    // Envelope sender esplicito: migliora compatibilita' con MTA/relay.
+    return mail($to, $subject, $body, $headers, "-f$from");
 }
 
 $firstName   = htmlspecialchars($data['first_name']);
@@ -133,16 +347,39 @@ $howYouKnowsMap = [
 ];
 $howYouKnowsLabel = $howYouKnowsMap[$data['how_you_knows']] ?? 'Non specificato';
 
-$logoBase64 = 'https://www.accademiamoda.it/wp-content/uploads/2025/10/cropped-logo_iuad_black.png';
+// Logo email: stesso file in `public/assets/` (in dist accanto a submit.php).
+// URL assoluto ricavato dalla richiesta (i client mail non risolvono path relativi).
+$logoPath = __DIR__ . '/assets/logo_iuad_black.png';
+$emailLogoSrc = '';
+if (is_readable($logoPath)) {
+    if (!empty($_SERVER['HTTP_HOST'])) {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443)
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])
+                && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+        $scheme = $https ? 'https' : 'http';
+        $scriptDir = dirname(str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '')));
+        $basePath = ($scriptDir === '/' || $scriptDir === '\\' || $scriptDir === '.') ? '' : rtrim($scriptDir, '/');
+        $emailLogoSrc = $scheme . '://' . $_SERVER['HTTP_HOST'] . $basePath . '/assets/logo_iuad_black.png';
+    }
+    if ($emailLogoSrc === '') {
+        $rawLogo = file_get_contents($logoPath);
+        if ($rawLogo !== false) {
+            $emailLogoSrc = 'data:image/png;base64,' . base64_encode($rawLogo);
+        }
+    }
+}
 
 // ── Email 1: Conferma all'utente ───────────────────────────────────────────
-$userSubject = 'Iscrizione confermata – Open Day Design e Architettura degli Interni | IUAD';
+$userSubject = $isOrientamento
+    ? "Richiesta inviata con successo – Orientamento $selectedCourseLabelEscaped | IUAD"
+    : "Richiesta inviata con successo – Best 80 | IUAD";
 $userBody = "
 <!DOCTYPE html>
 <html lang='it'>
 <head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head>
-<body style='margin:0;padding:0;background:#f4dbcc;font-family:Arial,sans-serif;'>
-  <table width='100%' cellpadding='0' cellspacing='0' style='background:#f4dbcc;padding:40px 20px;'>
+<body style='margin:0;padding:0;background:#F2F2F2;font-family:Arial,sans-serif;'>
+  <table width='100%' cellpadding='0' cellspacing='0' style='background:#F2F2F2;padding:40px 20px;'>
     <tr><td align='center'>
       <table width='580' cellpadding='0' cellspacing='0' style='background:#ffffff;border-radius:24px;overflow:hidden;max-width:580px;width:100%;'>
 
@@ -150,11 +387,11 @@ $userBody = "
         <tr>
           <td align='center' style='padding:36px 40px 24px;background:#ffffff;'>
             <img
-              src='$logoBase64'
+              src='$emailLogoSrc'
               alt='IUAD Accademia di Moda e Design' width='80'
               style='display:block;margin:0 auto 20px;max-width:80px;'>
-            <h1 style='margin:0;font-size:22px;font-weight:bold;color:#d06321;font-family:Georgia,serif;'>
-              Grazie per la tua richiesta!
+            <h1 style='margin:0;font-size:22px;font-weight:bold;color:#201F1F;font-family:Georgia,serif;'>
+              Richiesta inviata con successo
             </h1>
           </td>
         </tr>
@@ -166,7 +403,7 @@ $userBody = "
               Ciao $firstName,
             </p>
             <p style='margin:0;font-size:15px;color:#201f1f;font-family:Arial,sans-serif;line-height:1.6;'>
-              Ti contatteremo presto per confermare i dettagli della tua richiesta.
+              Ti ricontatteremo il prima possibile per fornirti tutte le informazioni in merito all'agevolazione di tuo interesse.
             </p>
           </td>
         </tr>
@@ -178,7 +415,7 @@ $userBody = "
               <tr>
                 <td>
                   <!-- Titolo sezione -->
-                  <p style='margin:0 0 12px;font-size:15px;font-weight:bold;color:#d06321;font-family:Arial,sans-serif;text-align:center;'>
+                  <p style='margin:0 0 12px;font-size:15px;font-weight:bold;color:#201F1F;font-family:Arial,sans-serif;text-align:center;'>
                     Riepilogo Richiesta
                   </p>
                   <table width='100%' cellpadding='0' cellspacing='0'>
@@ -188,20 +425,26 @@ $userBody = "
                   <table width='100%' cellpadding='0' cellspacing='0' style='margin-top:16px;'>
                     <tr>
                       <td style='padding-bottom:10px;font-family:Arial,sans-serif;font-size:14px;'>
-                        <strong style='color:#d06321;'>Tipo Richiesta:</strong>
-                        <span style='color:#201f1f;'> Open Day</span>
+                        <strong style='color:#201F1F;'>Tipo Richiesta:</strong>
+                        <span style='color:#201f1f;'> $requestTypeLabelEscaped</span>
                       </td>
                     </tr>
                     <tr>
                       <td style='padding-bottom:10px;font-family:Arial,sans-serif;font-size:14px;'>
-                        <strong style='color:#d06321;'>Sede:</strong>
-                        <span style='color:#201f1f;'> Milano</span>
+                        <strong style='color:#201F1F;'>Sede:</strong>
+                        <span style='color:#201f1f;'> $selectedCampusLabelEscaped</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style='padding-bottom:10px;font-family:Arial,sans-serif;font-size:14px;'>
+                        <strong style='color:#201F1F;'>Indirizzo sede:</strong>
+                        <span style='color:#201f1f;'> $selectedCampusAddressEscaped</span>
                       </td>
                     </tr>
                     <tr>
                       <td style='font-family:Arial,sans-serif;font-size:14px;'>
-                        <strong style='color:#d06321;'>Corso:</strong>
-                        <span style='color:#201f1f;'> Design e Architettura degli Interni</span>
+                        <strong style='color:#201F1F;'>Corso:</strong>
+                        <span style='color:#201f1f;'> $selectedCourseLabelEscaped</span>
                       </td>
                     </tr>
                   </table>
@@ -218,16 +461,21 @@ $userBody = "
 </html>
 ";
 
-sendHtmlMail($data['email'], $userSubject, $userBody, $emailFrom, $emailFromName);
+$userMailSent = sendHtmlMail($data['email'], $userSubject, $userBody, $emailFrom, $emailFromName);
+if (!$userMailSent) {
+    error_log('[IUAD] Invio email utente fallito verso: ' . $data['email']);
+}
 
 // ── Email 2: Notifica interna all'accademia ────────────────────────────────
-$academySubject = 'Nuova iscrizione Open Day – Design e Architettura degli Interni';
+$academySubject = $isOrientamento
+    ? "Nuova richiesta informazioni – Orientamento $selectedCourseLabelEscaped"
+    : "Nuova richiesta informazioni – $selectedCourseLabelEscaped";
 $academyBody = "
 <!DOCTYPE html>
 <html lang='it'>
 <head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head>
-<body style='margin:0;padding:0;background:#f4dbcc;font-family:Arial,sans-serif;'>
-  <table width='100%' cellpadding='0' cellspacing='0' style='background:#f4dbcc;padding:40px 20px;'>
+<body style='margin:0;padding:0;background:#F2F2F2;font-family:Arial,sans-serif;'>
+  <table width='100%' cellpadding='0' cellspacing='0' style='background:#F2F2F2;padding:40px 20px;'>
     <tr><td align='center'>
       <table width='580' cellpadding='0' cellspacing='0' style='background:#ffffff;border-radius:24px;overflow:hidden;max-width:580px;width:100%;'>
 
@@ -235,11 +483,11 @@ $academyBody = "
         <tr>
           <td align='center' style='padding:36px 40px 28px;background:#ffffff;'>
             <img
-              src='$logoBase64'
+              src='$emailLogoSrc'
               alt='IUAD Accademia di Moda e Design' width='80'
               style='display:block;margin:0 auto 20px;max-width:80px;'>
             <h1 style='margin:0;font-size:22px;font-weight:bold;color:#201f1f;font-family:Georgia,serif;'>
-              Nuova Iscrizione Open Day
+              Nuova richiesta informazioni
             </h1>
           </td>
         </tr>
@@ -249,7 +497,7 @@ $academyBody = "
           <td style='padding:0 40px 24px;'>
             <table width='100%' cellpadding='0' cellspacing='0'>
               <tr>
-                <td style='padding-bottom:10px;border-bottom:2px solid #d06321;'>
+                <td style='padding-bottom:10px;border-bottom:2px solid #201F1F;'>
                   <span style='font-size:15px;font-weight:bold;color:#201f1f;font-family:Arial,sans-serif;'>Dati Personali</span>
                 </td>
               </tr>
@@ -257,7 +505,7 @@ $academyBody = "
                 <td style='padding-top:16px;font-size:14px;color:#201f1f;font-family:Arial,sans-serif;line-height:1.5;'>
                   <p style='margin:0 0 8px;'><strong>Nome:</strong> $firstName</p>
                   <p style='margin:0 0 8px;'><strong>Cognome:</strong> $lastName</p>
-                  <p style='margin:0 0 8px;'><strong>Email:</strong> <a href='mailto:$userEmail' style='color:#d06321;text-decoration:none;'>$userEmail</a></p>
+                  <p style='margin:0 0 8px;'><strong>Email:</strong> <a href='mailto:$userEmail' style='color:#201F1F;text-decoration:none;'>$userEmail</a></p>
                   <p style='margin:0;'><strong>Cellulare:</strong> $phone</p>
                 </td>
               </tr>
@@ -270,15 +518,16 @@ $academyBody = "
           <td style='padding:0 40px 36px;'>
             <table width='100%' cellpadding='0' cellspacing='0'>
               <tr>
-                <td style='padding-bottom:10px;border-bottom:2px solid #d06321;'>
+                <td style='padding-bottom:10px;border-bottom:2px solid #201F1F;'>
                   <span style='font-size:15px;font-weight:bold;color:#201f1f;font-family:Arial,sans-serif;'>Dettagli Richiesta</span>
                 </td>
               </tr>
               <tr>
                 <td style='padding-top:16px;font-size:14px;color:#201f1f;font-family:Arial,sans-serif;line-height:1.5;'>
-                  <p style='margin:0 0 8px;'><strong>Tipo Richiesta:</strong> Open Day</p>
-                  <p style='margin:0 0 8px;'><strong>Sede:</strong> Milano</p>
-                  <p style='margin:0 0 8px;'><strong>Corso:</strong> Design e Architettura degli Interni</p>
+                  <p style='margin:0 0 8px;'><strong>Tipo Richiesta:</strong> $requestTypeLabelEscaped</p>
+                  <p style='margin:0 0 8px;'><strong>Sede:</strong> $selectedCampusLabelEscaped</p>
+                  <p style='margin:0 0 8px;'><strong>Indirizzo sede:</strong> $selectedCampusAddressEscaped</p>
+                  <p style='margin:0 0 8px;'><strong>Corso:</strong> $selectedCourseLabelEscaped</p>
                   <p style='margin:0;'><strong>Come ci hai conosciuto:</strong> $howYouKnowsLabel</p>
                 </td>
               </tr>
@@ -302,13 +551,26 @@ $academyBody = "
 </html>
 ";
 
-sendHtmlMail($emailToAcademy, $academySubject, $academyBody, $emailFrom, $emailFromName);
+$academyMailSent = sendHtmlMail($emailToAcademy, $academySubject, $academyBody, $emailFrom, $emailFromName);
+if (!$academyMailSent) {
+    error_log('[IUAD] Invio email accademia fallito verso: ' . $emailToAcademy);
+}
 
 // ── Risposta al frontend ───────────────────────────────────────────────────
 ob_end_clean();
+$redirectQuery = http_build_query(array_filter([
+    'sede' => $selectedCampusLabel,
+    'corso' => $selectedCourseLabel,
+    'tipo' => $requestTypeLabel,
+]));
+
 echo json_encode([
     'success'       => true,
     'leads_created' => $responseData['leads_created'] ?? 0,
     'leads_updated' => $responseData['leads_updated'] ?? 0,
-    'redirect'      => 'grazie-per-aver-compilato-il-form.html',
+    'mail'          => [
+        'user_sent' => $userMailSent,
+        'academy_sent' => $academyMailSent,
+    ],
+    'redirect'      => 'grazie-per-aver-compilato-il-form.html?' . $redirectQuery,
 ]);

@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { CTAButton } from "./CTAButton";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 // ─── Utils ────────────────────────────────────────────────────────────────────
 
@@ -30,10 +31,10 @@ function normalizeDelta(e: WheelEvent): number {
 // ─── Classi condivise ─────────────────────────────────────────────────────────
 
 const TITLE_CLS =
-  "font-tiempos text-[38px] md:text-[60px] lg:text-[80px] text-[#719E85] leading-[1.05] text-center";
+  "font-tiempos text-[38px] md:text-[60px] lg:text-[80px] text-landing-primary leading-[1.05] text-center";
 
 const BODY_CLS =
-  "font-sarabun font-light text-[22px] md:text-[30px] lg:text-[38px] text-[#201f1f] leading-[1.5] max-w-[900px] text-center";
+  "font-sarabun font-light text-[22px] md:text-[30px] lg:text-[38px] text-landing-primary leading-[1.5] max-w-[900px] text-center";
 
 const PHASE_CLS =
   "absolute inset-0 flex items-center justify-center px-5 md:px-10";
@@ -42,15 +43,22 @@ const PHASE_CLS =
 
 export function PlusBlock({ onBookClick }: { onBookClick: () => void }) {
   const sectionRef   = useRef<HTMLDivElement>(null);
-  const targetRef    = useRef(0);    // progress "intenzionale" (aggiornato dagli eventi input)
-  const displayRef   = useRef(0);    // progress visuale (lerp verso target via RAF)
+  const targetRef    = useRef(0);
+  const displayRef   = useRef(0);
   const lockedRef    = useRef(false);
-  const pausedRef    = useRef(false); // true durante lo stop a p=1
+  const pausedRef    = useRef(false);
   const pauseTimer   = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef       = useRef(0);
   const [p, setP]    = useState(0);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
+    // Se l'utente preferisce animazioni ridotte, mostra direttamente la fase finale
+    if (prefersReducedMotion) {
+      setP(1);
+      return;
+    }
+
     const el = sectionRef.current;
     if (!el) return;
 
@@ -221,7 +229,7 @@ export function PlusBlock({ onBookClick }: { onBookClick: () => void }) {
       window.removeEventListener("touchmove",  onTouchMove);
       unlock();
     };
-  }, []);
+  }, [prefersReducedMotion]);
 
   // ─── Calcolo animazioni ───────────────────────────────────────────────────
 

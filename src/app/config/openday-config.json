@@ -1,0 +1,80 @@
+{
+  "requestDescription": "Richiesta da Landing - Best80",
+  "is_orientamento": true,
+  "origin": ["website", "landing"],
+  "courses": [
+    {
+      "id": "design-della-comunicazione",
+      "nomeCorso": "Design della comunicazione",
+      "nomeEduarth": "design della comunicazione",
+      "dipartimento": "Communication Design",
+      "sedi": ["milano", "napoli"]
+    },
+    {
+      "id": "interior-design",
+      "nomeCorso": "Design e Architettura degli interni",
+      "nomeEduarth": "design e architettura degli interni",
+      "dipartimento": "Design e Architettura degli interni",
+      "sedi": ["milano", "napoli"]
+    },
+    {
+      "id": "game-design",
+      "nomeCorso": "Game Design",
+      "nomeEduarth": "game design",
+      "dipartimento": "Game Design",
+      "sedi": ["napoli"]
+    },
+    
+    {
+      "id": "regia-per-il-cinema-e-la-pubblicita",
+      "nomeCorso": "Regia per il cinema e la pubblicità",
+      "nomeEduarth": "regia per il cinema e la pubblicità",
+      "dipartimento": "Cinema & ADV",
+      "sedi": ["napoli"]
+    },
+    {
+      "id": "design-della-moda",
+      "nomeCorso": "Design della moda",
+      "nomeEduarth": "design della moda",
+      "dipartimento": "Fashion Design",
+      "sedi": ["milano", "napoli"]
+    },
+    {
+      "id": "design-della-moda-business",
+      "nomeCorso": "Fashion Business",
+      "nomeEduarth": "fashion business",
+      "dipartimento": "Fashion Design",
+      "sedi": ["milano", "napoli"]
+    }
+  ],
+  "campuses": [
+    {
+      "id": "milano",
+      "label": "Milano",
+      "apiValue": "Milano",
+      "address": "Via Console Flaminio 19",
+      "sessions": []
+    },
+    {
+      "id": "napoli",
+      "label": "Napoli",
+      "apiValue": "Napoli",
+      "address": "Corso A. Lucci 104",
+      "sessions": []
+    }
+  ],
+  "footer": {
+    "contacts": [
+      {
+        "title": "Accademia IUAD Napoli",
+        "phone": "+39 081 554 0383",
+        "email": "info@iuad.it"
+      },
+      {
+        "title": "Accademia IUAD Milano",
+        "phone": "+39 02 66703030",
+        "email": "milano@iuad.it"
+      }
+    ]
+  }
+}

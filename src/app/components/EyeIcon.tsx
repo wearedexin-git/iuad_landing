@@ -46,9 +46,9 @@ export function EyeIcon({ className = "", variant = "large" }: EyeIconProps) {
   return (
     <div className={className}>
       <svg className="block size-full" fill="none" preserveAspectRatio="xMidYMid meet" viewBox={viewBox}>
-        <path d={paths.p1} fill="#719E85" stroke="white" strokeWidth={paths.strokeWidth} />
+        <path d={paths.p1} fill="#C26934" stroke="white" strokeWidth={paths.strokeWidth} />
         <path d={paths.p2} fill="#010101" />
-        <path d={paths.p3} fill="#D2E8DB" />
+        <path d={paths.p3} fill="#F5D3B3" />
       </svg>
     </div>
   );

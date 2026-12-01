@@ -1,7 +1,10 @@
 import { useRef, useState, useEffect } from "react";
 import svgPaths from "../../imports/svg-ffe0txzxzn";
 import { CTAButton } from "./CTAButton";
-import { InteriorIcon } from "./InteriorIcon";
+import { ControllerIcon } from "./ControllerIcon";
+import { EyeIcon } from "./EyeIcon";
+import { FashionIcon } from "./FashionIcon";
+import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 // ─── Utils ────────────────────────────────────────────────────────────────────
 
@@ -27,30 +30,49 @@ const LG_BREAKPOINT = 1024;
 
 // ─── Dati ─────────────────────────────────────────────────────────────────────
 
+type TestimonialIcon = "comunicazione" | "moda" | "game";
+
 interface Testimonial {
   name: string;
   role: string;
   quote: string;
+  icon: TestimonialIcon;
+}
+
+const ICON_CLASS = "w-[42px] h-[42px] shrink-0";
+
+function TestimonialDepartmentIcon({ icon }: { icon: TestimonialIcon }) {
+  switch (icon) {
+    case "comunicazione":
+      return <EyeIcon variant="tiny" className={ICON_CLASS} />;
+    case "moda":
+      return <FashionIcon className={ICON_CLASS} />;
+    case "game":
+      return <ControllerIcon variant="tiny" className={ICON_CLASS} />;
+  }
 }
 
 const testimonials: Testimonial[] = [
   {
-    name: "Sofia",
-    role: "Ex studentessa",
-    quote:
-      "Al primo colloquio mi hanno chiesto come avrei gestito un open space di 80mq con budget limitato. Ho spiegato le scelte su zonizzazione, illuminazione e materiali basandomi su un progetto simile fatto al secondo anno. Saper parlare di normative, ergonomia e software di progettazione mi ha fatto ottenere il lavoro.",
-  },
-  {
-    name: "Matteo",
+    name: "Marco",
     role: "Studente",
+    icon: "comunicazione",
     quote:
-      "All'inizio copiavo progetti che trovavo online. Qui ho capito che ogni spazio ha una sua storia e un suo scopo. I docenti ti spingono a ragionare: perché questa disposizione? Perché questi materiali? Ho rifatto lo stesso appartamento quattro volte, ma ora ho un progetto che sento davvero mio e che è il punto forte del mio portfolio.",
+      "La differenza l’hanno fatta i docenti: sono professionisti che lavorano in agenzia e ti chiedono lo stesso livello di qualità che pretendono dai loro colleghi. Grazie al biennio ho costruito un book solido che mi ha permesso di presentarmi ai colloqui con molta più sicurezza.",
   },
   {
     name: "Elena",
-    role: "Ex studentessa",
+    role: "Studente",
+    icon: "moda",
     quote:
-      "La formazione completa è stata fondamentale. So usare AutoCAD, SketchUp e software di rendering come un professionista. Quando entro in uno studio o da un cliente, presento subito render fotorealistici. Questo mi ha permesso di lavorare come freelance: gestisco progetti dall'inizio alla fine, dal rilievo alla presentazione finale.",
+      "La conferma che fosse la scelta giusta è arrivata alla fine del biennio: ho iniziato a lavorare in agenzia appena conclusi gli studi. IUAD ti dà esattamente quello che serve per essere operativi subito: una mentalità professionale",
+  },
+  {
+    name: "Luca",
+    role: "Studente",
+    icon: "game",
+    quote:
+      "Cercavo un ambiente che parlasse la mia lingua e l'ho trovato qui. Non è la solita scuola: è un laboratorio dove ti confronti ogni giorno con chi questo mestiere lo fa per davvero. Entri come studente ed esci con la testa già pronta per l'agenzia.",
   },
 ];
 
@@ -65,7 +87,7 @@ function QuoteIcon() {
         preserveAspectRatio="xMidYMid meet"
         viewBox="0 0 69.28 48"
       >
-        <path d={svgPaths.p1bfd52c0} fill="#719E85" />
+        <path d={svgPaths.p1bfd52c0} fill="#201F1F" />
       </svg>
     </div>
   );
@@ -73,16 +95,16 @@ function QuoteIcon() {
 
 function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
   return (
-    <div className="bg-white flex flex-col gap-4 p-8 md:p-10 rounded-3xl border-2 border-[#719E85] w-full h-full">
+    <div className="bg-white flex flex-col gap-4 p-8 md:p-10 rounded-3xl border-2 border-landing-primary w-full h-full">
       <QuoteIcon />
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <InteriorIcon variant="tiny" className="w-[21px] h-[42px] shrink-0" />
-          <span className="font-sarabun font-bold text-[#201f1f] text-lg md:text-[22px] leading-[1.4]">
+          <TestimonialDepartmentIcon icon={testimonial.icon} />
+          <span className="font-sarabun font-bold text-landing-primary text-lg md:text-[22px] leading-[1.4]">
             {testimonial.name}, {testimonial.role}
           </span>
         </div>
-        <p className="font-sarabun font-light italic text-[#201f1f] text-[14px] md:text-[17px] leading-[1.8]">
+        <p className="font-sarabun font-light italic text-landing-primary text-[14px] md:text-[17px] leading-[1.8]">
           {testimonial.quote}
         </p>
       </div>
@@ -107,6 +129,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
   const rafRef          = useRef(0);
   const [p, setP]       = useState(0);
   const [titleVisible, setTitleVisible] = useState(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   // Aggiorna isDesktop al resize
   useEffect(() => {
@@ -140,6 +163,12 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
       document.documentElement.style.overflow = "";
       document.body.style.overflow             = "";
       lockedRef.current = false;
+      return;
+    }
+
+    // Se l'utente preferisce animazioni ridotte, mostra direttamente lo stato finale
+    if (prefersReducedMotion) {
+      setP(1);
       return;
     }
 
@@ -274,7 +303,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
       window.removeEventListener("touchmove",  onTouchMove);
       unlock();
     };
-  }, [isDesktop]);
+  }, [isDesktop, prefersReducedMotion]);
 
   // ─── Render mobile/tablet (< 1024px) ─────────────────────────────────────────
 
@@ -283,12 +312,12 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
       <section
         id="testimonial"
         ref={mobileSectionRef as React.RefObject<HTMLElement>}
-        className="relative bg-[#D2E8DB] py-16 overflow-hidden"
+        className="relative bg-white py-16 overflow-hidden"
       >
         {/* Titolo animato */}
         <div className="px-5 mb-8 overflow-hidden">
           <h2
-            className="font-tiempos font-bold text-[clamp(48px,12vw,80px)] text-[#201f1f] leading-none text-center w-full"
+            className="font-tiempos font-bold text-[clamp(48px,12vw,80px)] text-landing-primary leading-none text-center w-full"
             style={{
               opacity:    titleVisible ? 1 : 0,
               transform:  titleVisible
@@ -341,7 +370,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
     <div
       id="testimonial"
       ref={sectionRef}
-      className="relative bg-[#D2E8DB] overflow-hidden"
+      className="relative bg-white overflow-hidden"
       style={{ height: "100vh" }}
     >
       {/* Titolo animato */}
@@ -351,7 +380,7 @@ export function TestimonialBlock({ onBookClick }: { onBookClick: () => void }) {
         style={{ zIndex: 1 }}
       >
         <h2
-          className="font-tiempos font-bold text-[clamp(80px,11vw,160px)] text-[#201f1f] whitespace-nowrap leading-none"
+          className="font-tiempos font-bold text-[clamp(80px,11vw,160px)] text-landing-primary whitespace-nowrap leading-none"
           style={
             titleDone
               ? { opacity: 1 }
