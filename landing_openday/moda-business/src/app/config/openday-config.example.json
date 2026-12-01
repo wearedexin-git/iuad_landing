@@ -10,6 +10,7 @@
       "label": "Milano",
       "apiValue": "Milano",
       "address": "Via Console Flaminio 19",
+      "is_orientamento": false,
       "sessions": [
         {
           "id": "milano-1",
@@ -23,12 +24,8 @@
       "label": "Napoli",
       "apiValue": "Napoli",
       "address": "Corso A. Lucci 104",
-      "sessions": [
-        {
-          "id": "napoli-1",
-          "apiDateTime": "2026-07-14 10:00"
-        }
-      ]
+      "is_orientamento": true,
+      "sessions": []
     }
   ],
   "footer": {
