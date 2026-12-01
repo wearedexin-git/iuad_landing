@@ -1,7 +1,7 @@
 {
   "requestDescription": "Richiesta da Landing",
   "course": ["art direction & copywriting"],
-  "is_orientamento": false,
+  "is_orientamento": true,
   "origin": ["website", "landing", "openday"],
   "campuses": [
     {
