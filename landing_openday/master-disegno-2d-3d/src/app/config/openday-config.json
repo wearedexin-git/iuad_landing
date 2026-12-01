@@ -1,6 +1,6 @@
 {
   "requestDescription": "Richiesta da Landing",
-  "is_orientamento": false,
+  "is_orientamento": true,
   "course": ["disegno tecnico per la moda"],
   "courseMailLabel": "Disegno Tecnico per la Moda 2D/3D",
   "origin": ["website", "landing", "openday"],

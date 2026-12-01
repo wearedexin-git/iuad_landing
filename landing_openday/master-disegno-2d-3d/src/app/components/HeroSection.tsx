@@ -343,13 +343,29 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
 
             <div className="flex flex-col gap-4 items-start w-full">
               <p className={HERO_BODY_COPY_CLASS}>
-                Vieni a scoprire il nostro{" "}
-                <span className="font-bold">Master</span>, parla
-                con gli <span className="font-bold">studenti</span> e conosci i
-                nostri <span className="font-bold">professionisti.</span>
+                {IS_ORIENTAMENTO ? (
+                  <>
+                    Vieni a scoprire il nostro{" "}
+                    <span className="font-bold">Master</span>, il{" "}
+                    <span className="font-bold">team di orientamento</span> ti
+                    guiderà nella scelta del percorso accademico
+                  </>
+                ) : (
+                  <>
+                    Vieni a scoprire il nostro{" "}
+                    <span className="font-bold">Master</span>, parla
+                    con gli <span className="font-bold">studenti</span> e conosci i
+                    nostri <span className="font-bold">professionisti.</span>
+                  </>
+                )}
               </p>
 
               <div className="flex flex-col gap-6">
+                {IS_ORIENTAMENTO && CAMPUSES.length > 0 && (
+                  <p className={HERO_BODY_COPY_CLASS}>
+                    Compila il form e prenota il tuo orientamento personalizzato
+                  </p>
+                )}
                 {CAMPUSES.length === 0 ? (
                   <p className={HERO_BODY_COPY_CLASS}>
                     Non risultano sedi configurate. In{" "}
@@ -362,10 +378,6 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
                     )}
                     .
                   </p>
-                ) : IS_ORIENTAMENTO ? (
-                  <p className={HERO_BODY_COPY_CLASS}>
-                    Compila il form e prenota il tuo orientamento personalizzato
-                  </p>
                 ) : (
                   CAMPUSES.map((campus) => (
                     <div key={campus.id} className="flex flex-col gap-2">
@@ -375,11 +387,13 @@ export function HeroSection({ onBookClick: _onBookClick }: { onBookClick: () => 
                       <span className={HERO_BODY_COPY_CLASS}>
                         {getCampusDisplayLocation(campus)}
                       </span>
-                      <div className={HERO_BODY_COPY_CLASS}>
-                        {(campus.sessions ?? []).map((session) => (
-                          <p key={session.id}>{formatSessionDisplay(session)}</p>
-                        ))}
-                      </div>
+                      {!IS_ORIENTAMENTO && (
+                        <div className={HERO_BODY_COPY_CLASS}>
+                          {(campus.sessions ?? []).map((session) => (
+                            <p key={session.id}>{formatSessionDisplay(session)}</p>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
