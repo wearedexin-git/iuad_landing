@@ -153,13 +153,13 @@
       alt="IUAD Accademia di Moda e Design"
     />
 
-    <h1>Iscrizione confermata!</h1>
+    <h1>Richiesta Inviata</h1>
 
-    <p>Grazie per aver completato la registrazione all'<strong>Open Day</strong> di IUAD. Ti abbiamo inviato una mail di conferma.<br>Non vediamo l'ora di incontrarti!</p>
-
+    <p>Abbiamo ricevuto la tua richiesta, verrai ricontattato al più presto per avere maggiori informazioni!</p>
+    <p><strong>Tipo richiesta:</strong> <span id="request-type">Open Day</span></p>
     <p><strong>Corso:</strong> Design della Comunicazione</p>
     <p><strong>Sede:</strong> <span id="selected-sede">-</span></p>
-    <p><strong>Data Open Day:</strong> <span id="selected-data">-</span></p>
+    <p id="selected-data-row" hidden><strong id="selected-data-label">Data Open Day:</strong> <span id="selected-data">-</span></p>
 
     <a class="back-btn" href="index.html">Torna alla pagina</a>
 
@@ -168,42 +168,71 @@
 </body>
 <script>
   (function () {
+    const COURSE_LABEL = 'Design della Comunicazione';
     const params = new URLSearchParams(window.location.search);
     const sede = params.get('sede') || 'Milano';
     const data = params.get('data') || '-';
+    const tipoParam = (params.get('tipo') || '').toLowerCase();
+
+    function applyMode(isOrientamento) {
+      const requestType = isOrientamento ? 'Orientamento' : 'Open Day';
+      const pageTitle = isOrientamento
+        ? 'Orientamento – ' + COURSE_LABEL + ' | IUAD'
+        : 'Open Day – ' + COURSE_LABEL + ' | IUAD';
+      const dataLabel = isOrientamento ? 'Data Orientamento:' : 'Data Open Day:';
+      const thankYouEvent = isOrientamento ? 'thankyou_orientation' : 'thankyou_openday';
+
+      document.title = pageTitle;
+
+      const typeNode = document.getElementById('request-type');
+      if (typeNode) typeNode.textContent = requestType;
+
+      const dataLabelNode = document.getElementById('selected-data-label');
+      if (dataLabelNode) dataLabelNode.textContent = dataLabel;
+
+      const dataRow = document.getElementById('selected-data-row');
+      const dataNode = document.getElementById('selected-data');
+      if (dataNode) dataNode.textContent = data;
+      if (dataRow) {
+        const hasRealDate = data && data !== '-' && data.toLowerCase() !== 'da definire';
+        dataRow.hidden = !hasRealDate && isOrientamento;
+        if (!isOrientamento) dataRow.hidden = false;
+      }
+
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', 'Lead', {
+          content_name: 'Landing - ' + COURSE_LABEL,
+          sede: sede,
+          request_type: requestType
+        });
+      }
+
+      if (Array.isArray(window.dataLayer)) {
+        window.dataLayer.push({
+          event: thankYouEvent,
+          sede: sede,
+          request_type: requestType
+        });
+      }
+    }
 
     const sedeNode = document.getElementById('selected-sede');
-    const dataNode = document.getElementById('selected-data');
     if (sedeNode) sedeNode.textContent = sede;
-    if (dataNode) dataNode.textContent = data;
 
-    if (typeof window.fbq === 'function') {
-      window.fbq('track', 'Lead', {
-        content_name: 'Landing - Design della Comunicazione',
-        sede: sede,
-        open_day_date: data
-      });
+    if (tipoParam === 'orientamento' || tipoParam === 'openday') {
+      applyMode(tipoParam === 'orientamento');
+      return;
     }
 
-    /* Google Ads gtag (disattivato: AW-1001604186)
-    if (typeof window.gtag === 'function') {
-      window.gtag('event', 'conversion', {
-        send_to: 'AW-1001604186/uFRTCIf4hoMcENqIzd0D',
-        value: 1.0,
-        currency: 'EUR',
-        sede: sede,
-        open_day_date: data
+    // Fallback: legge is_orientamento dal config condiviso
+    fetch('config/openday-config.json', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (config) {
+        applyMode(Boolean(config && config.is_orientamento === true));
+      })
+      .catch(function () {
+        applyMode(false);
       });
-    }
-    */
-
-    if (Array.isArray(window.dataLayer)) {
-      window.dataLayer.push({
-        event: 'thankyou_open_day',
-        sede: sede,
-        open_day_date: data
-      });
-    }
   })();
 </script>
 </html>

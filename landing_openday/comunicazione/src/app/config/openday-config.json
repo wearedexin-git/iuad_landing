@@ -9,15 +9,12 @@
       "label": "Milano",
       "apiValue": "Milano",
       "address": "Via Console Flaminio 19",
+      "is_orientamento": false,
       "sessions": [
         {
           "id": "milano-1",
-          "apiDateTime": "2026-09-12 11:00"
-        },
-        {
-          "id": "milano-2",
-          "apiDateTime": "2026-09-11 16:00",
-          "label": "online"
+          "apiDateTime": "2026-12-12 11:00",
+          "label": "In sede"
         }
       ]
     },
@@ -26,10 +23,12 @@
       "label": "Napoli",
       "apiValue": "Napoli",
       "address": "Corso A. Lucci 104",
+      "is_orientamento": false,
       "sessions": [
         {
           "id": "napoli-1",
-          "apiDateTime": "2026-09-09 10:00"
+          "apiDateTime": "2027-02-16 10:00",
+          "label": "In sede"
         }
       ]
     }
